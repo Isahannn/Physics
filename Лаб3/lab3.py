@@ -1,0 +1,110 @@
+"""Лабораторная работа 3. Дифракция электронов на кристаллических структурах.
+
+Упражнение 2: проверка формулы де Бройля по радиусам колец при разных напряжениях.
+Упражнение 3: межплоскостные расстояния и индексы Миллера железа.
+Радиусы колец измерены в программе «Дифракция электронов» (образец Fe, масштаб x4)
+по линейке на экране, в мм.
+"""
+import itertools
+import math
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "plots")
+os.makedirs(OUT, exist_ok=True)
+
+# Константы из задания
+H = 6.63e-34       # постоянная Планка, Дж·с
+C = 2.998e8        # скорость света, м/с
+E = 1.602e-19      # заряд электрона, Кл
+M = 0.911e-30      # масса электрона, кг
+L_MM = 757.0       # постоянная «виртуального электронографа», мм
+A_FE = 2.87        # ребро кубической ячейки железа, Å
+DR = 0.5           # погрешность измерения радиуса, мм (кольцо толщиной ~1 мм)
+
+# Измеренные радиусы колец железа, мм, масштаб x4. Ключ — напряжение в кВ,
+# значения — радиусы колец 1..7 от центра.
+RADII = {
+    30:  [26.6, 37.6, 45.4, 52.8, 57.7, 69.3, 78.4],
+    37:  [24.0, 33.9, 40.9, 47.6, 52.1, 62.5, 70.7],
+    47:  [21.3, 30.0, 36.3, 42.2, 46.1, 55.4, 62.7],
+    61:  [18.6, 26.3, 31.8, 37.0, 40.5, 48.6, 54.9],
+    83:  [16.0, 22.5, 27.3, 31.7, 34.7, 41.6, 47.1],
+    120: [13.3, 18.8, 22.7, 26.4, 28.9, 34.6, 39.2],
+}
+ORDER = [1, 1, 1, 2, 1]   # порядок дифракции колец 1..5 (кольцо 4 — второй порядок)
+
+
+def wavelength(v_kv):
+    """Длина волны де Бройля, Å, точная формула (10) с поправкой теории относительности."""
+    v = v_kv * 1e3
+    return H / math.sqrt(2 * M * E * v * (1 + E * v / (2 * M * C**2))) * 1e10
+
+
+def fit_through_zero(x, y):
+    k = (x * y).sum() / (x * x).sum()
+    dk = math.sqrt(((y - k * x) ** 2).sum() / (len(x) - 1) / (x * x).sum())
+    return k, dk
+
+
+def miller(s):
+    """Все тройки h ≥ k ≥ l ≥ 0 с суммой квадратов s."""
+    top = int(math.isqrt(s))
+    return [t for t in itertools.product(range(top, -1, -1), repeat=3)
+            if t[0] >= t[1] >= t[2] and sum(i * i for i in t) == s]
+
+
+def exercise2():
+    volts = np.array(sorted(RADII))
+    lam = np.array([wavelength(v) for v in volts])
+    print("Упражнение 2")
+    print(" V, кВ   λ, Å     R2, мм   R3, мм")
+    for v, l in zip(volts, lam):
+        print(f" {v:4d}   {l:.4f}   {RADII[v][1]:6.1f}   {RADII[v][2]:6.1f}")
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ll = np.linspace(0, lam.max() * 1.08, 50)
+    fits = {}
+    for ring, color in ((2, "#2a78d6"), (3, "#eb6834")):
+        r = np.array([RADII[v][ring - 1] for v in volts])
+        k, dk = fit_through_zero(lam, r)
+        corr = np.corrcoef(lam, r)[0, 1]
+        d = L_MM / k   # из R = λL/d, порядок n = 1
+        fits[ring] = (k, dk, corr, d)
+        print(f" кольцо {ring}: R = k·λ, k = {k:.0f} ± {dk:.0f} мм/Å, r = {corr:.4f}, d = L/k = {d:.3f} Å")
+        ax.errorbar(lam, r, yerr=DR, fmt="o", ms=7, capsize=4, color=color, label=f"кольцо {ring}, измерения")
+        ax.plot(ll, k * ll, color=color, lw=1.8, label=f"кольцо {ring}: R = {k:.0f}·λ")
+    ax.set(title="Зависимость радиуса кольца от длины волны де Бройля",
+           xlabel="λ, Å", ylabel="R, мм", xlim=(0, None), ylim=(0, None))
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "ex2_R_lambda.png"), dpi=200)
+    plt.close(fig)
+    return fits
+
+
+def exercise3():
+    v = 30
+    lam = wavelength(v)
+    print(f"\nУпражнение 3, V = {v} кВ, λ = {lam:.4f} Å")
+    print(" №   R, мм   n   d, Å            (a/d)²   ≈   hkl")
+    rows = []
+    for i, (r, n) in enumerate(zip(RADII[v][:5], ORDER), start=1):
+        d = n * lam * L_MM / r
+        dd = d * DR / r
+        s = (A_FE / d) ** 2
+        s_int = round(s)
+        hkl = miller(s_int)
+        rows.append((i, r, n, d, dd, s, s_int, hkl))
+        print(f" {i}   {r:5.1f}   {n}   {d:.3f} ± {dd:.3f}   {s:5.2f}   {s_int:2d}   {hkl}")
+    return rows
+
+
+if __name__ == "__main__":
+    exercise2()
+    exercise3()

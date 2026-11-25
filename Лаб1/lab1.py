@@ -31,7 +31,7 @@ def error_plots(x, num, ref, name, xlabel, ylabel):
     return dev, rel
 
 
-def derivative_plots(x, d1_num, d2_num, d1_an, d2_an, name, xlabel, l1, l2):
+def derivative_plots(x, d1_num, d2_num, d1_an, d2_an, name, xlabel, l1, l2, ylim2=None):
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
     ax[0].plot(x, d1_an, label="аналитика")
     ax[0].plot(x, d1_num, "--", label="конечные разности")
@@ -40,6 +40,8 @@ def derivative_plots(x, d1_num, d2_num, d1_an, d2_an, name, xlabel, l1, l2):
     ax[1].plot(x, d2_an, label="аналитика")
     ax[1].plot(x, d2_num, "--", label="конечные разности")
     ax[1].set(title=l2, xlabel=xlabel)
+    if ylim2 is not None:
+        ax[1].set_ylim(ylim2)
     ax[1].legend()
     save(fig, name)
 
@@ -73,7 +75,8 @@ def task1(A=2.0, B=4.0, C=3.0, D=1.0, L=1.0, n=50):
     d2 = np.diff(U, 2) / h**2
     derivative_plots(x[:-1], d1, np.append(d2, np.nan),
                      B / A * x[:-1] + D, np.full(n, B / A),
-                     "task1_derivatives.png", "x", "U'(x)", "U''(x)")
+                     "task1_derivatives.png", "x", "U'(x)", "U''(x)",
+                     ylim2=(B / A - 1, B / A + 1))
 
     print("=== Задание 1 ===")
     print(f"A={A}, B={B}, C={C}, D={D}, n={n}, h={h}")

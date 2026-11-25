@@ -185,13 +185,13 @@ begin
   RM:=Round(600/SQRT(50));
   tiPhoto.Canvas.Brush.Color:=colorEmulsii;
   tiPhoto.Canvas.Brush.Style:=bsSolid;
-  //сброс конваса перед рисованием
-  //(что бы точки не стакалиськак в пуске с добавлением)
+  //СЃР±СЂРѕСЃ РєРѕРЅРІР°СЃР° РїРµСЂРµРґ СЂРёСЃРѕРІР°РЅРёРµРј
+  //(С‡С‚Рѕ Р±С‹ С‚РѕС‡РєРё РЅРµ СЃС‚Р°РєР°Р»РёСЃСЊРєР°Рє РІ РїСѓСЃРєРµ СЃ РґРѕР±Р°РІР»РµРЅРёРµРј)
   tiPhoto.Canvas.FillRect(Rect(0,0,200,200));
   N:= StrToInt(electronsNumber.Text);
   X0:=tiPhoto.Width div 2;
   Y0:=tiPhoto.Height div 2;
-  //задаем скорость экспиримента (10 нормально)
+  //Р·Р°РґР°РµРј СЃРєРѕСЂРѕСЃС‚СЊ СЌРєСЃРїРёСЂРёРјРµРЅС‚Р° (10 РЅРѕСЂРјР°Р»СЊРЅРѕ)
   S:=5;
   CoefChastota:=10;
   timerExperiment.Enabled:=False;

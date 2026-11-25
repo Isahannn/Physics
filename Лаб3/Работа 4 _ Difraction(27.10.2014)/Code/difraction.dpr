@@ -21,7 +21,7 @@ var
 
 begin
   Application.Initialize;
-  Application.Title := 'Дифракция электронов';
+  Application.Title := 'Р”РёС„СЂР°РєС†РёСЏ СЌР»РµРєС‚СЂРѕРЅРѕРІ';
   Application.HelpFile := 'difraction.hlp';
   AboutDlg := TAboutDlg.Create(Application);
   AboutDlg.ShowModal;

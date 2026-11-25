@@ -64,7 +64,7 @@ begin
       imGraph.Canvas.LineTo(50+((i-1)*20),150-Round(GraphTable[3,i]*1000));
       Inc(i);
     end;
-  Label2.Caption:='Количество выпущеных электронов равно N*'+ListForm.edStep.Text;
+  Label2.Caption:='РљРѕР»РёС‡РµСЃС‚РІРѕ РІС‹РїСѓС‰РµРЅС‹С… СЌР»РµРєС‚СЂРѕРЅРѕРІ СЂР°РІРЅРѕ N*'+ListForm.edStep.Text;
 end;
 
 procedure TGraphForm.FormShow(Sender: TObject);

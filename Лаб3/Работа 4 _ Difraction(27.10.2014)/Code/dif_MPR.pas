@@ -220,60 +220,60 @@ begin
   do5:= RoundTo((d51+d52+d53+d54)/4,-4);
   d5.Caption:= FloatToStr(RoundTo(do5,-2));
 
-  p1.Caption:= '±'+FloatToStr(RoundTo( (Sqrt((Sqr(d11-do1)+Sqr(d12-do1)+Sqr(d13-do1)+ Sqr(d14-do1))/12 )) ,-3));
-  p2.Caption:= '±'+FloatToStr(RoundTo( (Sqrt((Sqr(d21-do2)+Sqr(d22-do2)+Sqr(d23-do2)+ Sqr(d24-do2))/12 )) ,-3));
-  p3.Caption:= '±'+FloatToStr(RoundTo( (Sqrt((Sqr(d31-do3)+Sqr(d32-do3)+Sqr(d33-do3)+ Sqr(d34-do3))/12 )) ,-3));
-  p4.Caption:= '±'+FloatToStr(RoundTo( (Sqrt((Sqr(d41-do4)+Sqr(d42-do4)+Sqr(d43-do4)+ Sqr(d44-do4))/12 )) ,-3));
-  p5.Caption:= '±'+FloatToStr(RoundTo( (Sqrt((Sqr(d51-do5)+Sqr(d52-do5)+Sqr(d53-do5)+ Sqr(d54-do5))/12 )) ,-3));
+  p1.Caption:= 'В±'+FloatToStr(RoundTo( (Sqrt((Sqr(d11-do1)+Sqr(d12-do1)+Sqr(d13-do1)+ Sqr(d14-do1))/12 )) ,-3));
+  p2.Caption:= 'В±'+FloatToStr(RoundTo( (Sqrt((Sqr(d21-do2)+Sqr(d22-do2)+Sqr(d23-do2)+ Sqr(d24-do2))/12 )) ,-3));
+  p3.Caption:= 'В±'+FloatToStr(RoundTo( (Sqrt((Sqr(d31-do3)+Sqr(d32-do3)+Sqr(d33-do3)+ Sqr(d34-do3))/12 )) ,-3));
+  p4.Caption:= 'В±'+FloatToStr(RoundTo( (Sqrt((Sqr(d41-do4)+Sqr(d42-do4)+Sqr(d43-do4)+ Sqr(d44-do4))/12 )) ,-3));
+  p5.Caption:= 'В±'+FloatToStr(RoundTo( (Sqrt((Sqr(d51-do5)+Sqr(d52-do5)+Sqr(d53-do5)+ Sqr(d54-do5))/12 )) ,-3));
 
 
   AssignFile(f,'mpr_result.txt');
   Rewrite(f);
-  //Reset(f); //просто открываем файл для редактирования
-  WriteLn(f,'Данные по расчётам МПР (образец ' + elements.Text + ')');
+  //Reset(f); //РїСЂРѕСЃС‚Рѕ РѕС‚РєСЂС‹РІР°РµРј С„Р°Р№Р» РґР»СЏ СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ
+  WriteLn(f,'Р”Р°РЅРЅС‹Рµ РїРѕ СЂР°СЃС‡С‘С‚Р°Рј РњРџР  (РѕР±СЂР°Р·РµС† ' + elements.Text + ')');
   WriteLn(f,'');
 
-  Write(f,'V1 = '+v1.Text+'кВ; ');
-  Write(f,'V2 = '+v2.Text+'кВ; ');
-  Write(f,'V3 = '+v3.Text+'кВ; ');
-  WriteLn(f,'V4 = '+v4.Text+'кВ; ');
+  Write(f,'V1 = '+v1.Text+'РєР’; ');
+  Write(f,'V2 = '+v2.Text+'РєР’; ');
+  Write(f,'V3 = '+v3.Text+'РєР’; ');
+  WriteLn(f,'V4 = '+v4.Text+'РєР’; ');
 
-  Write(f,'L1 = '+l1.Text+'Ангстрем; ');
-  Write(f,'L2 = '+l2.Text+'Ангстрем; ');
-  Write(f,'L3 = '+l3.Text+'Ангстрем; ');
-  WriteLn(f,'L4 = '+l4.Text+'Ангстрем; ');
+  Write(f,'L1 = '+l1.Text+'РђРЅРіСЃС‚СЂРµРј; ');
+  Write(f,'L2 = '+l2.Text+'РђРЅРіСЃС‚СЂРµРј; ');
+  Write(f,'L3 = '+l3.Text+'РђРЅРіСЃС‚СЂРµРј; ');
+  WriteLn(f,'L4 = '+l4.Text+'РђРЅРіСЃС‚СЂРµРј; ');
 
-  Write(f,'R11 = '+r11.Text+'мм; ');
-  Write(f,'R12 = '+r12.Text+'мм; ');
-  Write(f,'R13 = '+r13.Text+'мм; ');
-  Write(f,'R14 = '+r14.Text+'мм; ');
-  WriteLn(f,'<d1> = ('+d1.Caption+p1.Caption+')Ангстрем; ');
+  Write(f,'R11 = '+r11.Text+'РјРј; ');
+  Write(f,'R12 = '+r12.Text+'РјРј; ');
+  Write(f,'R13 = '+r13.Text+'РјРј; ');
+  Write(f,'R14 = '+r14.Text+'РјРј; ');
+  WriteLn(f,'<d1> = ('+d1.Caption+p1.Caption+')РђРЅРіСЃС‚СЂРµРј; ');
 
-  Write(f,'R21 = '+r21.Text+'мм; ');
-  Write(f,'R22 = '+r22.Text+'мм; ');
-  Write(f,'R23 = '+r23.Text+'мм; ');
-  Write(f,'R24 = '+r24.Text+'мм; ');
-  WriteLn(f,'<d2> = ('+d2.Caption+p2.Caption+')Ангстрем; ');
+  Write(f,'R21 = '+r21.Text+'РјРј; ');
+  Write(f,'R22 = '+r22.Text+'РјРј; ');
+  Write(f,'R23 = '+r23.Text+'РјРј; ');
+  Write(f,'R24 = '+r24.Text+'РјРј; ');
+  WriteLn(f,'<d2> = ('+d2.Caption+p2.Caption+')РђРЅРіСЃС‚СЂРµРј; ');
 
-  Write(f,'R31 = '+r31.Text+'мм; ');
-  Write(f,'R32 = '+r32.Text+'мм; ');
-  Write(f,'R33 = '+r33.Text+'мм; ');
-  Write(f,'R34 = '+r34.Text+'мм; ');
-  WriteLn(f,'<d3> = ('+d3.Caption+p3.Caption+')Ангстрем; ');
+  Write(f,'R31 = '+r31.Text+'РјРј; ');
+  Write(f,'R32 = '+r32.Text+'РјРј; ');
+  Write(f,'R33 = '+r33.Text+'РјРј; ');
+  Write(f,'R34 = '+r34.Text+'РјРј; ');
+  WriteLn(f,'<d3> = ('+d3.Caption+p3.Caption+')РђРЅРіСЃС‚СЂРµРј; ');
 
-  Write(f,'R41 = '+r41.Text+'мм; ');
-  Write(f,'R42 = '+r42.Text+'мм; ');
-  Write(f,'R43 = '+r43.Text+'мм; ');
-  Write(f,'R44 = '+r44.Text+'мм; ');
-  WriteLn(f,'<d4> = ('+d4.Caption+p4.Caption+')Ангстрем; ');
+  Write(f,'R41 = '+r41.Text+'РјРј; ');
+  Write(f,'R42 = '+r42.Text+'РјРј; ');
+  Write(f,'R43 = '+r43.Text+'РјРј; ');
+  Write(f,'R44 = '+r44.Text+'РјРј; ');
+  WriteLn(f,'<d4> = ('+d4.Caption+p4.Caption+')РђРЅРіСЃС‚СЂРµРј; ');
 
-  Write(f,'R51 = '+r51.Text+'мм; ');
-  Write(f,'R52 = '+r52.Text+'мм; ');
-  Write(f,'R53 = '+r53.Text+'мм; ');
-  Write(f,'R54 = '+r54.Text+'мм; ');
-  WriteLn(f,'<d5> = ('+d5.Caption+p5.Caption+')Ангстрем; ');
+  Write(f,'R51 = '+r51.Text+'РјРј; ');
+  Write(f,'R52 = '+r52.Text+'РјРј; ');
+  Write(f,'R53 = '+r53.Text+'РјРј; ');
+  Write(f,'R54 = '+r54.Text+'РјРј; ');
+  WriteLn(f,'<d5> = ('+d5.Caption+p5.Caption+')РђРЅРіСЃС‚СЂРµРј; ');
 
-  CloseFile(f); //закрываем файл
+  CloseFile(f); //Р·Р°РєСЂС‹РІР°РµРј С„Р°Р№Р»
 end;
 
 end.

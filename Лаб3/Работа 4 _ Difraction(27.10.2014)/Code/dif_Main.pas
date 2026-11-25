@@ -166,7 +166,7 @@ Const
 
 
 
-procedure TMainForm.DrawGreed;  //блок рисования линейки
+procedure TMainForm.DrawGreed;  //Р±Р»РѕРє СЂРёСЃРѕРІР°РЅРёСЏ Р»РёРЅРµР№РєРё
 Var
   i : integer;
   LineX : integer;
@@ -650,7 +650,7 @@ end;
 
 
 
-procedure TMainForm.BindData(str: string); //блок прописывания информации во вкладке "Статистика"
+procedure TMainForm.BindData(str: string); //Р±Р»РѕРє РїСЂРѕРїРёСЃС‹РІР°РЅРёСЏ РёРЅС„РѕСЂРјР°С†РёРё РІРѕ РІРєР»Р°РґРєРµ "РЎС‚Р°С‚РёСЃС‚РёРєР°"
   begin
     if(ElementAbr = 'Fe') OR (ElementAbr = 'Al') then
       begin
@@ -684,14 +684,14 @@ procedure TMainForm.BindData(str: string); //блок прописывания информации во вкл
         If (L[i]-L0[i])<0.0005 then L[i]:=L0[i] else L[i]:=L0[i]+0.001;
       end;
 
-    //если задана скорость эксперимента - то в режиме онла  н отображаем колличество выпущенных электронов
+    //РµСЃР»Рё Р·Р°РґР°РЅР° СЃРєРѕСЂРѕСЃС‚СЊ СЌРєСЃРїРµСЂРёРјРµРЅС‚Р° - С‚Рѕ РІ СЂРµР¶РёРјРµ РѕРЅР»Р°  РЅ РѕС‚РѕР±СЂР°Р¶Р°РµРј РєРѕР»Р»РёС‡РµСЃС‚РІРѕ РІС‹РїСѓС‰РµРЅРЅС‹С… СЌР»РµРєС‚СЂРѕРЅРѕРІ
     if(tbSpeed.Position = 0) then
       begin
-         Label26.Caption:='Выпущено электронов (K0):'+IntToStr(KK);
+         Label26.Caption:='Р’С‹РїСѓС‰РµРЅРѕ СЌР»РµРєС‚СЂРѕРЅРѕРІ (K0):'+IntToStr(KK);
       end
     else
       begin
-        Label26.Caption:='Выпущено электронов (K0):'+IntToStr(K-1);
+        Label26.Caption:='Р’С‹РїСѓС‰РµРЅРѕ СЌР»РµРєС‚СЂРѕРЅРѕРІ (K0):'+IntToStr(K-1);
       end;
 
     Label11.Caption:='K1='+IntToStr(K1);
@@ -739,7 +739,7 @@ procedure TMainForm.BindData(str: string); //блок прописывания информации во вкл
 
 
 
-function TMainForm.ElementChoice;     //пуск с добавлением (добавление)
+function TMainForm.ElementChoice;     //РїСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј (РґРѕР±Р°РІР»РµРЅРёРµ)
   begin
     if(ComboBox1.ItemIndex = 0) then
       begin
@@ -760,7 +760,7 @@ function TMainForm.ElementChoice;     //пуск с добавлением (добавление)
 
 
 
-procedure TMainForm.ExperimentBtnClick(Sender: TObject);     //пуск с добавлением (добавление)
+procedure TMainForm.ExperimentBtnClick(Sender: TObject);     //РїСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј (РґРѕР±Р°РІР»РµРЅРёРµ)
   begin
     PuskOnly:= 'no';
     sgResults.RowCount:=2;
@@ -779,7 +779,7 @@ procedure TMainForm.ExperimentBtnClick(Sender: TObject);     //пуск с добавление
     If timerExperiment.Enabled=True then
       begin
         If cbAdd.Checked=False then RowBtn.Enabled:=True;
-        ExperimentBtn.Caption:='Пуск с добавлением';
+        ExperimentBtn.Caption:='РџСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј';
         timerExperiment.Enabled:=False;
         If cbAdd.Checked=false then Scale1.Enabled:=True;
         gProgress.Progress:=0;
@@ -805,12 +805,12 @@ procedure TMainForm.ExperimentBtnClick(Sender: TObject);     //пуск с добавление
     If (edVoltage.Text<>'') and (edNumber.Text<>'') then
       begin
         U:=StrToFloat(edVoltage.Text);
-        RM:=Round((600 * Scale)/SQRT(U));  //масштаб
+        RM:=Round((600 * Scale)/SQRT(U));  //РјР°СЃС€С‚Р°Р±
         N:=StrToInt(edNumber.Text);
         If tbSpeed.Position>0 then
           begin
-            ExperimentBtn.Caption:='&Стоп';
-            timerExperiment.Interval:=trunc(1+(20*(tbSpeed.Position-1)));    //увеличиваем скорость эксперимента
+            ExperimentBtn.Caption:='&РЎС‚РѕРї';
+            timerExperiment.Interval:=trunc(1+(20*(tbSpeed.Position-1)));    //СѓРІРµР»РёС‡РёРІР°РµРј СЃРєРѕСЂРѕСЃС‚СЊ СЌРєСЃРїРµСЂРёРјРµРЅС‚Р°
             K:=0;
             Scale1.Enabled:=False;
             RowBtn.Enabled:=False;
@@ -827,20 +827,20 @@ procedure TMainForm.ExperimentBtnClick(Sender: TObject);     //пуск с добавление
       end
     else
       begin
-        MessageBox(Handle,'Ошибка ввода данных!','Ввод данных.',MB_OK+MB_ICONWARNING);
+        MessageBox(Handle,'РћС€РёР±РєР° РІРІРѕРґР° РґР°РЅРЅС‹С…!','Р’РІРѕРґ РґР°РЅРЅС‹С….',MB_OK+MB_ICONWARNING);
       end;
   end;
 
 
 
-procedure TMainForm.TimerExperimentTimer(Sender: TObject);  //пуск с добавлением (одиночный)
+procedure TMainForm.TimerExperimentTimer(Sender: TObject);  //РїСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј (РѕРґРёРЅРѕС‡РЅС‹Р№)
   begin
     PuskOnly:= 'no';
     If K>N then
       begin
-        ExperimentBtn.Caption:='Пуск с добавлением';
+        ExperimentBtn.Caption:='РџСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј';
         If cbAdd.Checked=False then RowBtn.Enabled:=True;
-        ExperimentBtn.Caption:='Пуск с добавлением';
+        ExperimentBtn.Caption:='РџСѓСЃРє СЃ РґРѕР±Р°РІР»РµРЅРёРµРј';
         timerExperiment.Enabled:=False;
         If cbAdd.Checked=false then Scale1.Enabled:=True;
         gProgress.Progress:=0;
@@ -863,7 +863,7 @@ procedure TMainForm.TimerExperimentTimer(Sender: TObject);  //пуск с добавлением
 
 
 
-procedure TMainForm.RowBtnClick(Sender: TObject);  //одиночный пуск
+procedure TMainForm.RowBtnClick(Sender: TObject);  //РѕРґРёРЅРѕС‡РЅС‹Р№ РїСѓСЃРє
   var
     Step: word;
   begin
@@ -934,7 +934,7 @@ procedure TMainForm.RowBtnClick(Sender: TObject);  //одиночный пуск
                     sgResults.Cells[5,K div Step]:=IntToStr(S);
                   end;
 
-                //забиваем массив для вывода графиков
+                //Р·Р°Р±РёРІР°РµРј РјР°СЃСЃРёРІ РґР»СЏ РІС‹РІРѕРґР° РіСЂР°С„РёРєРѕРІ
                 If (K div Step)<=20 then
                   begin
                     if(ElementAbr = 'Si') then begin
@@ -952,14 +952,14 @@ procedure TMainForm.RowBtnClick(Sender: TObject);  //одиночный пуск
           end;
         gProgress.Progress:=0;
         DrawGreed;
-        If MessageBox(Handle,'Показать график?','Эксперимент.',MB_YESNO+MB_ICONQUESTION)=mrYES then
+        If MessageBox(Handle,'РџРѕРєР°Р·Р°С‚СЊ РіСЂР°С„РёРє?','Р­РєСЃРїРµСЂРёРјРµРЅС‚.',MB_YESNO+MB_ICONQUESTION)=mrYES then
           begin
             GraphForm.ShowModal;
           end;
       end
     else
       begin
-        MessageBox(Handle,'Ошибка ввода данных!','Ввод данных.',MB_OK+MB_ICONWARNING);
+        MessageBox(Handle,'РћС€РёР±РєР° РІРІРѕРґР° РґР°РЅРЅС‹С…!','Р’РІРѕРґ РґР°РЅРЅС‹С….',MB_OK+MB_ICONWARNING);
       end;
   end;
 
@@ -1150,7 +1150,7 @@ procedure TMainForm.cbAddClick(Sender: TObject);
 procedure TMainForm.tiPhotoMouseMove(Sender: TObject; Shift: TShiftState;
   X, Y: Integer);
   begin
-    if (Scale=1) or (Scale=2) then tiPhoto.Hint :='Для проведения измерений выберите масштаб х3 или х4';
+    if (Scale=1) or (Scale=2) then tiPhoto.Hint :='Р”Р»СЏ РїСЂРѕРІРµРґРµРЅРёСЏ РёР·РјРµСЂРµРЅРёР№ РІС‹Р±РµСЂРёС‚Рµ РјР°СЃС€С‚Р°Р± С…3 РёР»Рё С…4';
     if (Scale=3) then
       tiPhoto.Hint := 'R = ' + FloatToStr(RoundTo(Sqrt(Sqr(((tiPhoto.Width div 2)-X) div 4) + Sqr(((tiPhoto.Height div 2)-Y) div 4)), -1));
     if (Scale=4) then

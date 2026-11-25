@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дифракция электронов</title>
+<link rel="icon" href="assets/icon.png">
+<!--
+  Перенос программы difraction.exe (Delphi, БГУ, кафедра атомной физики и физической информатики)
+  на HTML/JavaScript для запуска на macOS без Wine.
+  Справка (help/) скопирована из оригинала без изменений.
+  Все формулы, константы и порядок вычислений взяты из dif_Main.pas, dif_Demo.pas,
+  dif_MPR.pas, dif_Graph.pas, dif_Quest.pas без изменений, кроме исправлений,
+  помеченных в коде комментарием "ИСПРАВЛЕНО".
+-->
+<style>
+:root{
+  color-scheme: light;
+  --bg:#ececec; --panel:#f6f6f6; --line:#c9c9c9; --line2:#dcdcdc; --text:#1d1d1f; --muted:#6e6e73;
+  --accent:#0a64d6; --accent-bg:#dce9fb; --white:#fff;
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 var(--font)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--white);border:1px solid #b9b9b9;border-radius:6px;padding:4px 12px;cursor:pointer;min-height:26px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+button:hover:not(:disabled){background:#f2f2f2}
+button:active:not(:disabled){background:#e4e4e4}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover:not(:disabled){background:#0857bb}
+button:disabled{opacity:.45;cursor:default}
+input[type=text]{background:#fff;border:1px solid #b9b9b9;border-radius:5px;padding:3px 6px;height:24px;width:100%}
+input[type=text]:focus,select:focus{outline:2px solid #8ab4ee;outline-offset:0;border-color:var(--accent)}
+select{background:#fff;border:1px solid #b9b9b9;border-radius:5px;height:24px;padding:0 4px;width:100%}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 12px 12px}
+legend{padding:0 4px;color:var(--muted)}
+.hidden{display:none!important}
+.invisible{visibility:hidden}
+
+/* ---------- модальные окна ---------- */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay.top{z-index:80}
+.dlg{background:var(--panel);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.12);max-width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column}
+.dlg-title{padding:9px 14px;border-bottom:1px solid var(--line2);font-weight:600;text-align:center;background:linear-gradient(#f9f9f9,#ededed);border-radius:10px 10px 0 0;position:sticky;top:0;z-index:2}
+.dlg-body{padding:14px}
+.dlg-foot{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 14px}
+
+/* ---------- о программе ---------- */
+#about .dlg-body{width:420px;text-align:center;padding:22px}
+#about .box{border:1px solid var(--line);border-radius:8px;padding:18px 14px;background:#fff}
+#about .uni{color:#000080;font-weight:700;font-size:14px}
+#about .fac{color:#000080;font-weight:700;margin-top:6px}
+#about .dep{margin-top:6px}
+#about .work{margin-top:18px;color:var(--muted)}
+#about .name{font-weight:700;font-size:15px;margin-top:4px;color:#800000}
+
+/* ---------- тест ---------- */
+#quiz .dlg{width:640px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);padding:0 8px}
+.tab{border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;padding:5px 10px;background:none;box-shadow:none;min-height:0;margin-bottom:-1px;color:var(--muted)}
+.tab.active{background:#fff;border-color:var(--line);color:var(--text);font-weight:600}
+.tab:hover:not(.active){background:#e6e6e6}
+.q-page{background:#fff;border:1px solid var(--line);border-top:none;margin:0 8px;padding:14px 16px;min-height:300px}
+.q-text{font-size:14px;font-weight:600;margin-bottom:14px}
+.q-opts{display:flex;flex-direction:column;gap:6px}
+.q-opts.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q-opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;cursor:pointer}
+.q-opt:hover{background:#f6f9ff}
+.q-opt.sel{border-color:var(--accent);background:var(--accent-bg)}
+.q-opt img{display:block;max-width:100%;mix-blend-mode:multiply}
+.q-opt .letter{font-weight:600;min-width:18px}
+.q-note{margin-top:10px;color:var(--muted)}
+#quiz .dlg-foot{padding-top:12px;justify-content:space-between}
+
+/* ---------- главное окно ---------- */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.menubar{display:flex;gap:2px;padding:3px 6px;background:linear-gradient(#fbfbfb,#ececec);border-bottom:1px solid var(--line);position:relative;z-index:30;align-items:center}
+.menubar .title{margin-left:auto;color:var(--muted);padding-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{position:relative}
+.menu > button{border:none;background:none;box-shadow:none;padding:3px 10px;min-height:0;border-radius:5px}
+.menu > button:hover,.menu.open > button{background:#dcdcdc}
+.menu-list{position:absolute;left:0;top:100%;min-width:250px;background:#fff;border:1px solid #bdbdbd;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:5px;display:none}
+.menu.open > .menu-list{display:block}
+.mi{display:flex;align-items:center;gap:8px;width:100%;border:none;background:none;box-shadow:none;border-radius:5px;padding:4px 10px 4px 26px;text-align:left;min-height:0;position:relative}
+.mi:hover:not(:disabled){background:var(--accent);color:#fff}
+.mi.checked::before{content:"✓";position:absolute;left:9px}
+.mi .sub-arrow{margin-left:auto}
+.sep{height:1px;background:var(--line2);margin:4px 6px}
+.submenu{position:relative}
+.submenu > .menu-list{left:100%;top:-6px;min-width:110px}
+.submenu:hover > .menu-list,.submenu.open > .menu-list{display:block}
+.submenu.disabled > .menu-list{display:none!important}
+
+.main{flex:1;display:flex;min-height:0}
+.left{width:235px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.left label.cap{display:block;margin:8px 0 3px}
+.left label.cap:first-of-type{margin-top:2px}
+.chk{display:flex;align-items:center;gap:6px;margin:10px 0 2px;justify-content:center}
+.speed-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+input[type=range]{width:100%;margin:4px 0 0}
+.left .btns{display:flex;flex-direction:column;gap:6px}
+.left .btns button{height:30px}
+.gauge{position:relative;height:16px;border:1px solid #9a9a9a;border-radius:4px;background:#fff;overflow:hidden}
+.gauge > div{position:absolute;inset:0 auto 0 0;background:#2050e0;width:0}
+.gauge > span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:14px;mix-blend-mode:difference;color:#fff}
+.ruler-note{color:var(--muted);font-size:12px;text-align:center}
+
+.right{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 8px 8px 8px}
+.right .tabs{padding:0}
+.pages{flex:1;position:relative;border:1px solid var(--line);background:#fff;min-height:0}
+.page{position:absolute;inset:0;visibility:hidden}
+.page.active{visibility:visible}
+#photoWrap{position:absolute;inset:0;overflow:hidden;cursor:crosshair}
+#photo{position:absolute;left:0;top:0}
+#hint{position:fixed;z-index:40;background:#ffffe1;border:1px solid #777;padding:2px 6px;font-size:12px;pointer-events:none;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.2)}
+
+#statPage{display:flex;flex-direction:column}
+.stats{position:relative;height:153px;flex:none;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.stats > div{position:absolute;white-space:nowrap}
+.gridwrap{flex:1;overflow:auto}
+table.grid{border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.grid td{border:1px solid #d4d4d4;height:24px;min-width:64px;width:64px;padding:0 4px;white-space:nowrap;overflow:hidden}
+table.grid tr:first-child td, table.grid td:first-child{background:#efefef}
+
+/* ---------- маленькие окна ---------- */
+#listDlg .dlg-body{display:flex;gap:16px;align-items:flex-start}
+#listDlg fieldset{width:220px}
+#listDlg .side{display:flex;flex-direction:column;gap:8px;padding-top:10px}
+#listDlg .side button{width:96px}
+#graphDlg canvas{display:block;border:1px solid var(--line2)}
+.msg-body{display:flex;gap:14px;align-items:flex-start;max-width:440px}
+.msg-icon{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px}
+.msg-icon.warn{background:#e8a200}.msg-icon.info{background:#0a64d6}.msg-icon.ask{background:#0a64d6}
+
+/* ---------- демонстрация ---------- */
+#demoDlg .stage{position:relative;width:592px;height:501px;margin:auto}
+#demoDlg .abs{position:absolute;white-space:nowrap}
+#demoDlg .panel1{position:absolute;left:32px;top:40px;width:320px;height:444px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#demoDlg .gb{position:absolute;left:376px;top:40px;width:201px;height:185px;border:1px solid var(--line);border-radius:6px}
+#demoDlg .gb .t{position:absolute;left:8px;top:-9px;background:var(--panel);padding:0 4px;color:var(--muted)}
+#demoDlg .gb button{padding:0;width:57px;height:25px;font-size:12px}
+#demoDlg canvas{image-rendering:pixelated}
+#demoDlg input[type=text]{height:21px}
+
+/* ---------- МПР ---------- */
+#mprDlg .dlg{width:820px}
+#mprDlg h2{margin:0 0 12px;font-size:16px;text-align:center}
+.mpr-top{display:flex;gap:24px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.mpr-const{text-align:right;font-size:14px;line-height:1.6}
+table.t{border-collapse:collapse;background:#fff}
+table.t th,table.t td{border:1px solid #444;padding:3px 6px;text-align:center;font-weight:normal;font-family:"Times New Roman",Times,serif;font-size:15px}
+table.t input{width:64px;height:22px;text-align:center;font-family:var(--font);font-size:13px}
+table.t td.rv{text-align:left;white-space:nowrap}
+table.t td.rv input{width:58px}
+table.t td.res{min-width:130px;font-family:var(--font);font-size:13px}
+#mprDlg .dlg-foot{justify-content:space-between}
+
+/* ---------- завершение ---------- */
+#closed{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- ===================== О программе (dif_About) ===================== -->
+<div id="about" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="О программе">
+    <div class="dlg-title">О программе</div>
+    <div class="dlg-body">
+      <div class="box">
+        <div class="uni">БЕЛОРУССКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ</div>
+        <div class="fac">ФИЗИЧЕСКИЙ ФАКУЛЬТЕТ</div>
+        <div class="dep">кафедра атомной физики и<br>физической информатики</div>
+        <div class="work">Лабораторная работа:</div>
+        <div class="name">Дифракция электронов на кристаллических структурах</div>
+      </div>
+    </div>
+    <div class="dlg-foot" style="justify-content:center"><button class="primary" id="aboutOk" style="width:90px">OK</button></div>
+  </div>
+</div>
+
+<!-- ===================== Проверочные вопросы (dif_Quest) ===================== -->
+<div id="quiz" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="Проверочные вопросы">
+    <div class="dlg-title">Проверочные вопросы по квантовой физике</div>
+    <div style="padding-top:10px">
+      <div class="tabs" id="quizTabs" style="margin:0 8px"></div>
+      <div class="q-page" id="quizPage"></div>
+    </div>
+    <div class="dlg-foot">
+      <button id="quizHelp">Основные вопросы теории и как управлять программой</button>
+      <span style="display:flex;gap:8px"><button class="primary" id="quizReady">Готово</button><button id="quizExit">Выход</button></span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Программа закрыта ===================== -->
+<div id="closed" class="hidden">
+  <div>Программа завершена.</div>
+  <button onclick="location.reload()">Запустить снова</button>
+</div>
+
+<!-- ===================== Главное окно (dif_Main) ===================== -->
+<div id="app" class="hidden">
+  <div class="menubar" id="menubar">
+    <div class="menu" id="mWork">
+      <button>Работа</button>
+      <div class="menu-list">
+        <button class="mi" data-act="help">Справка</button>
+        <button class="mi" data-act="about">Описание...</button>
+        <button class="mi" data-act="demo">Демонстрация</button>
+        <button class="mi" data-act="mpr">Определение межпл. расстояний</button>
+        <div class="sep"></div>
+        <button class="mi" data-act="exit">Выход</button>
+      </div>
+    </div>
+    <div class="menu" id="mView">
+      <button>Вид</button>
+      <div class="menu-list">
+        <div class="submenu" id="scaleMenu">
+          <button class="mi" id="scaleMenuBtn">Масштаб <span class="sub-arrow">▸</span></button>
+          <div class="menu-list">
+            <button class="mi checked" data-scale="1">x1</button>
+            <button class="mi" data-scale="2">x2</button>
+            <button class="mi" data-scale="3">x3</button>
+            <button class="mi" data-scale="4">x4</button>
+          </div>
+        </div>
+        <div class="sep"></div>
+        <button class="mi" data-act="graph" id="showGraphItem" disabled>Показать график</button>
+      </div>
+    </div>
+    <div class="title">Дифракция электронов на кристаллических структурах</div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <fieldset>
+        <legend>Параметры:</legend>
+        <label class="cap" for="element">Выберите образец:</label>
+        <select id="element">
+          <option value="0">Железо (Fe)</option>
+          <option value="1">Алюминий (Al)</option>
+          <option value="2">Кремний (Si)</option>
+        </select>
+        <label class="cap" for="edVoltage">Ускоряющее напряжение, кВ:</label>
+        <input type="text" id="edVoltage" value="50">
+        <label class="cap" for="edNumber">Количество электронов, шт:</label>
+        <input type="text" id="edNumber" value="5000">
+        <label class="chk"><input type="checkbox" id="cbAdd"> Добавить</label>
+        <label class="cap" for="tbSpeed">Темп вылета электронов:</label>
+        <input type="range" id="tbSpeed" min="0" max="4" step="1" value="0">
+        <div class="speed-labels"><span>БЫСТРО</span><span>МЕДЛЕННО</span></div>
+      </fieldset>
+      <div class="btns">
+        <button id="experimentBtn" class="primary">Пуск с добавлением</button>
+        <button id="rowBtn">Одиночный пуск</button>
+      </div>
+      <div class="gauge" id="gProgress"><div></div><span>0%</span></div>
+      <div class="ruler-note invisible" id="label34">Цена деления линейки 1мм.</div>
+      <div class="ruler-note invisible" id="label35">Постоянная прибора L=757мм.</div>
+    </div>
+
+    <div class="right">
+      <div class="tabs" id="mainTabs">
+        <button class="tab active" data-page="screenPage">Экран</button>
+        <button class="tab" data-page="statPage">Статистика</button>
+      </div>
+      <div class="pages">
+        <div class="page active" id="screenPage">
+          <div id="photoWrap"><canvas id="photo"></canvas></div>
+        </div>
+        <div class="page" id="statPage">
+          <div class="stats" id="stats">
+            <div style="left:8px;top:8px">Попало в кольцо:</div>
+            <div id="Label11" style="left:16px;top:24px">K1=</div>
+            <div id="Label12" style="left:16px;top:40px">K2=</div>
+            <div id="Label13" style="left:16px;top:56px">K3=</div>
+            <div id="Label14" style="left:16px;top:72px">K4=</div>
+            <div id="Label15" style="left:112px;top:24px">K5=</div>
+            <div id="Label16" style="left:112px;top:40px">K6=</div>
+            <div id="Label17" style="left:112px;top:56px">K7=</div>
+            <div id="Label26" style="left:16px;top:104px">Выпущено электронов (K0):</div>
+            <div id="Label25" style="left:16px;top:120px">K=</div>
+            <div id="Label4"  style="left:16px;top:136px">K=K1+K2+K3+K4+K5+K6+K7;</div>
+            <div id="Label18" style="left:232px;top:24px">K1/K=</div>
+            <div id="Label19" style="left:232px;top:40px">K2/K=</div>
+            <div id="Label20" style="left:232px;top:56px">K3/K=</div>
+            <div id="Label21" style="left:232px;top:72px">K4/K=</div>
+            <div id="Label22" style="left:232px;top:88px">K5/K=</div>
+            <div id="Label23" style="left:232px;top:104px">K6/K=</div>
+            <div id="Label24" style="left:232px;top:120px">K7/K=</div>
+            <div id="Label27" style="left:344px;top:24px">K1/K0=</div>
+            <div id="Label28" style="left:344px;top:40px">K2/K0=</div>
+            <div id="Label29" style="left:344px;top:56px">K3/K0=</div>
+            <div id="Label30" style="left:344px;top:72px">K4/K0=</div>
+            <div id="Label31" style="left:344px;top:88px">K5/K0=</div>
+            <div id="Label32" style="left:344px;top:104px">K6/K0=</div>
+            <div id="Label33" style="left:344px;top:120px">K7/K0=</div>
+          </div>
+          <div class="gridwrap"><table class="grid" id="sgResults"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="hint" class="hidden"></div>
+
+<!-- ===================== Параметры ряда (dif_List) ===================== -->
+<div id="listDlg" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="Параметры">
+    <div class="dlg-title">Параметры</div>
+    <div class="dlg-body">
+      <fieldset>
+        <legend>Ряд экспериментов:</legend>
+        <label class="cap" for="lVoltage" style="display:block;margin:2px 0 3px">Ускоряющее напряжение, кВ:</label>
+        <input type="text" id="lVoltage" value="50">
+        <label class="cap" for="lNumber" style="display:block;margin:10px 0 3px">Количество электронов, шт:</label>
+        <input type="text" id="lNumber" value="5000">
+        <label class="cap" for="lStep" style="display:block;margin:10px 0 3px">Шаг для измерений, шт:</label>
+        <input type="text" id="lStep" value="100">
+      </fieldset>
+      <div class="side">
+        <button class="primary" id="listOk">Принять</button>
+        <button id="listCancel">Отменить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== График (dif_Graph) ===================== -->
+<div id="graphDlg" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="График">
+    <div class="dlg-title">Зависимость доли электронов в кольцах от выпущенных электронов</div>
+    <div class="dlg-body">
+      <canvas id="imGraph" width="500" height="200" style="width:500px;height:200px"></canvas>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px;gap:16px">
+        <div style="padding-left:15px"><div id="graphLabel2"></div><div>N - номер строки в таблице.</div></div>
+        <button class="primary" id="graphClose" style="width:99px">Закрыть</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Демонстрация (dif_Demo) ===================== -->
+<div id="demoDlg" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="Демонстрация эксперимента">
+    <div class="dlg-title" style="display:flex;align-items:center"><span style="flex:1">Демонстрация эксперимента</span><button id="demoClose" style="min-height:22px;padding:1px 10px">Закрыть</button></div>
+    <div class="stage">
+      <div class="abs" style="left:152px;top:8px;font-size:16px;font-weight:700">Демонстрация метода Томсона</div>
+      <div class="panel1">
+        <div class="abs" style="left:113px;top:8px">Электронная пушка</div>
+        <img class="abs" src="assets/pushka.jpg" style="left:149px;top:24px;width:24px;height:64px" alt="">
+        <img class="abs" id="imgRayFirst" src="assets/ray_first.gif" style="left:150px;top:88px;width:20px;height:24px" alt="">
+        <div class="abs" style="left:72px;top:106px">Образец</div>
+        <img class="abs" src="assets/sample.jpg" style="left:128px;top:112px;width:64px;height:5px" alt="">
+        <img class="abs" id="imgRayTwo" src="assets/ray_two.gif" style="left:62px;top:117px;width:200px;height:295px" alt="">
+        <canvas class="abs" id="tiPhoto2" style="left:60px;top:412px;width:200px;height:5px"></canvas>
+        <div class="abs" style="left:0;right:0;top:424px;text-align:center;font-size:12px">Фотоэмульсия (сечение в вертикальной плоскости)</div>
+      </div>
+      <div class="gb">
+        <span class="t">Управление:</span>
+        <label class="abs" style="left:8px;top:16px;right:8px;display:flex;gap:6px;align-items:center;font-size:12px">Выпустить электронов: <input type="text" id="electronsNumber" value="5000" style="width:auto;flex:1;min-width:0"></label>
+        <label class="abs" style="left:8px;top:46px;display:flex;gap:6px;align-items:center;font-size:12px">Высветлить фотоэмульсию <input type="checkbox" id="demoLight"></label>
+        <button class="abs" id="btnStart" style="left:8px;top:72px">Старт</button>
+        <button class="abs" id="btnStop" style="left:72px;top:72px">Пауза</button>
+        <button class="abs" id="btnReset" style="left:136px;top:72px">Сброс</button>
+        <div class="abs gauge" id="demoProgress" style="left:8px;top:104px;width:185px;height:17px"><div></div><span>0%</span></div>
+        <div class="abs" style="left:8px;top:126px;font-size:12px">Образец: <b>Железо (Fe)</b></div>
+        <div class="abs" style="left:8px;top:142px;font-size:12px">Ускоряющее напряжение: <b>50кВ</b></div>
+        <div class="abs" style="left:8px;top:158px;font-size:12px"><span id="demoLabel12">Попало в кольца:</span> <b id="demoLabel13"></b></div>
+      </div>
+      <div class="abs" id="demoLabel1" style="left:408px;top:232px;font-size:16px;font-weight:700">Результат опыта</div>
+      <canvas class="abs" id="demoPhoto" style="left:376px;top:256px;width:200px;height:200px"></canvas>
+      <div class="abs" id="demoLabel5" style="left:400px;top:464px">Фотоэмульсия (вид сверху)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== МПР (dif_MPR) ===================== -->
+<div id="mprDlg" class="overlay hidden">
+  <div class="dlg" role="dialog" aria-label="Определение межплоскостных расстояний">
+    <div class="dlg-title">Определение межплоскостных расстояний</div>
+    <div class="dlg-body">
+      <h2>Определение межплоскостных расстояний d</h2>
+      <div class="mpr-top">
+        <div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+            <label for="mprElement" style="font-size:14px">Выберите образец:</label>
+            <select id="mprElement" style="width:130px">
+              <option value="0">Железо (Fe)</option>
+              <option value="1">Алюминий (Al)</option>
+            </select>
+          </div>
+          <table class="t">
+            <tr><td><i>i</i></td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+            <tr><td><i>V<sub>i</sub></i>, кВ</td><td><input id="v1"></td><td><input id="v2"></td><td><input id="v3"></td><td><input id="v4"></td></tr>
+            <tr><td>λ<sub><i>i</i></sub>, Å</td><td><input id="l1"></td><td><input id="l2"></td><td><input id="l3"></td><td><input id="l4"></td></tr>
+          </table>
+        </div>
+        <div class="mpr-const">Постоянная<br>«виртуального<br>электронографа»<br><b>L = 757 мм</b></div>
+      </div>
+      <table class="t" id="mprTable">
+        <tr><th rowspan="2">Номер<br>кольца</th><th rowspan="2">Порядок<br>дифрак-<br>ции <i>n</i></th><th colspan="4">Радиусы колец <i>R</i>, мм при <i>V<sub>i</sub></i></th><th rowspan="2">⟨<i>d</i>⟩±σ<sub>⟨<i>d</i>⟩</sub>, Å</th></tr>
+        <tr><th><i>V</i><sub>1</sub></th><th><i>V</i><sub>2</sub></th><th><i>V</i><sub>3</sub></th><th><i>V</i><sub>4</sub></th></tr>
+      </table>
+    </div>
+    <div class="dlg-foot">
+      <button id="mprClose">Закрыть</button>
+      <span style="display:flex;gap:8px"><button id="mprSave" disabled>Сохранить mpr_result.txt</button><button class="primary" id="mprCalc" style="width:220px">Рассчитать</button></span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Сообщения (MessageBox) ===================== -->
+<div id="msgDlg" class="overlay top hidden">
+  <div class="dlg" role="alertdialog">
+    <div class="dlg-title" id="msgTitle"></div>
+    <div class="dlg-body"><div class="msg-body"><div class="msg-icon" id="msgIcon"></div><div id="msgText" style="padding-top:8px"></div></div></div>
+    <div class="dlg-foot" id="msgFoot"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const HELP_URL = 'help/difhelp.htm';
+
+/* ============================================================
+   Числовые помощники, повторяющие поведение Delphi
+   ============================================================ */
+// Round в Delphi — банковское округление (половина к чётному)
+function dround(x){
+  const t = Math.trunc(x);
+  if (Math.abs(x - t) === 0.5) return 2 * Math.round(x / 2);
+  return Math.round(x);
+}
+// Math.RoundTo(AValue, ADigit) из Delphi 7: Round(AValue / 10^ADigit) * 10^ADigit
+function roundTo(v, d){ const f = Math.pow(10, d); return dround(v / f) * f; }
+// FloatToStr: 15 значащих цифр, десятичный разделитель — запятая (русская локаль)
+function fmt(v){
+  if (Number.isNaN(v)) return 'NAN';
+  if (!Number.isFinite(v)) return v > 0 ? 'INF' : '-INF';
+  let s = String(Number(v.toPrecision(15)));
+  if (s.includes('e')) { const [m, e] = s.split('e'); s = m + 'E' + (Number(e) < 0 ? '-' : '') + String(Math.abs(Number(e))); }
+  return s.replace('.', ',');
+}
+function strToFloat(s){
+  const t = String(s).trim().replace(',', '.');
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) throw new Error(`'${s}' не является правильным числом`);
+  return parseFloat(t);
+}
+function strToInt(s){
+  const t = String(s).trim();
+  if (!/^[+-]?\d+$/.test(t)) throw new Error(`'${s}' не является правильным целым числом`);
+  return parseInt(t, 10);
+}
+const sqr = x => x * x;
+const rnd = () => Math.random();   // Random из Delphi: равномерно на [0;1)
+// TTimer в Windows срабатывает с шагом ~15,6 мс; так скорость анимации совпадает с оригиналом
+const winTimer = ms => Math.max(15.625, Math.ceil(ms / 15.625) * 15.625);
+
+/* ============================================================
+   Сообщения (MessageBox / MessageDlg)
+   ============================================================ */
+function messageBox(text, title, kind = 'warn', buttons = [['OK', 'ok', true]]){
+  return new Promise(resolve => {
+    $('#msgTitle').textContent = title;
+    $('#msgText').textContent = text;
+    const ic = $('#msgIcon'); ic.className = 'msg-icon ' + kind; ic.textContent = kind === 'ask' ? '?' : (kind === 'info' ? 'i' : '!');
+    const foot = $('#msgFoot'); foot.innerHTML = '';
+    buttons.forEach(([label, val, primary]) => {
+      const b = document.createElement('button'); b.textContent = label; b.style.minWidth = '80px';
+      if (primary) b.className = 'primary';
+      b.onclick = () => { $('#msgDlg').classList.add('hidden'); resolve(val); };
+      foot.appendChild(b);
+    });
+    $('#msgDlg').classList.remove('hidden');
+    foot.querySelector('.primary')?.focus();
+  });
+}
+const showModal = id => $(id).classList.remove('hidden');
+const hideModal = id => $(id).classList.add('hidden');
+function openHelp(){ window.open(HELP_URL, '_blank'); }
+
+/* ============================================================
+   1. О программе → 2. Проверочные вопросы → 3. Главное окно
+   (difraction.dpr)
+   ============================================================ */
+const QUESTIONS = [
+  { text: 'Каким соотношением определяется длина волны де Бройля?', imgs: [1,2,3,4], grid: true },
+  { text: 'Какова точная зависимость длины волны де Бройля электрона от ускоряющего напряжения?', imgs: [5,6,7,8], grid: true },
+  { text: 'В каких условиях электроны проявляют волновые свойства?', opts: ['при рассеянии на кристаллах','при движении в вакууме','при прохождении через широкие щели','при рассеянии в воздухе'] },
+  { text: 'Как можно совместить существование неделимого электрона и явление дифракции?', opts: ['дифракция связана с взаимодействием большого количества электронов','электрон имеет волновую структуру','электрон излучает волну де Бройля','электрон интерферирует сам с собой'] },
+  { text: 'Что колеблется в волне де Бройля?', opts: ['вероятность нахождения электрона в единице объёма','величина, квадрат которой равен вероятности нахождения электрона в единице объёма','колеблется сама частица','напряжённость электрического поля'] },
+  { text: 'Как связана с волновой функцией вероятность dW нахождения электрона в объёме dV?', imgs: [9,10,11,12] },
+  { text: 'Можно ли в опыте с одним единственным электроном выявить его волновые свойства?', opts: ['можно, поскольку электрон интерферирует сам с собой','нельзя, только в опыте с многими частицами (статистически)'] },
+  { text: 'Каково условия Вульфа-Брэгга?', imgs: [13,14,15,16], grid: true, note: 'Q - угол скольжения, d- межплоскостное расстояние' },
+  { text: 'Как осуществляется дифракция электронов по методу Томсона?', opts: ['электроны с энергией несколько эВ отражаются от массивного поликристаллического образца','электроны с энергией несколько сотен эВ отражаются от массивного поликристалла','электроны с энергией несколько десятков кэВ прпускают через тонкоплёночный образец','полиэнергетический пучок электронов пропускают через образец'] },
+];
+// TQuestDlg.ReadyBtnClick: правильные ItemIndex для RadioGroup1..9
+const RIGHT = [1, 3, 0, 3, 1, 0, 1, 2, 2];
+const LETTERS = ['а)', 'б)', 'в)', 'г)'];
+const answers = QUESTIONS.map(() => 0);   // ItemIndex = 0 у всех групп по умолчанию
+let quizTab = 0;
+
+function renderQuiz(){
+  const tabs = $('#quizTabs'); tabs.innerHTML = '';
+  QUESTIONS.forEach((q, i) => {
+    const b = document.createElement('button'); b.className = 'tab' + (i === quizTab ? ' active' : '');
+    b.textContent = 'Вопрос ' + (i + 1); b.onclick = () => { quizTab = i; renderQuiz(); };
+    tabs.appendChild(b);
+  });
+  const q = QUESTIONS[quizTab], page = $('#quizPage');
+  page.innerHTML = '';
+  const t = document.createElement('div'); t.className = 'q-text'; t.textContent = q.text; page.appendChild(t);
+  const box = document.createElement('div'); box.className = 'q-opts' + (q.grid ? ' grid' : ''); box.setAttribute('role', 'radiogroup');
+  const n = q.imgs ? q.imgs.length : q.opts.length;
+  for (let k = 0; k < n; k++){
+    const o = document.createElement('label'); o.className = 'q-opt' + (answers[quizTab] === k ? ' sel' : '');
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'q' + quizTab; r.checked = answers[quizTab] === k;
+    r.onchange = () => { answers[quizTab] = k; renderQuiz(); };
+    const l = document.createElement('span'); l.className = 'letter'; l.textContent = LETTERS[k];
+    o.append(r, l);
+    if (q.imgs){ const im = document.createElement('img'); im.src = `assets/q${q.imgs[k]}.png`; im.alt = 'вариант ' + LETTERS[k]; o.appendChild(im); }
+    else { const s = document.createElement('span'); s.textContent = q.opts[k]; o.appendChild(s); }
+    box.appendChild(o);
+  }
+  page.appendChild(box);
+  if (q.note){ const nn = document.createElement('div'); nn.className = 'q-note'; nn.textContent = q.note; page.appendChild(nn); }
+}
+
+$('#aboutOk').onclick = () => {
+  hideModal('#about');
+  if (!appStarted){ renderQuiz(); showModal('#quiz'); }
+};
+$('#quizHelp').onclick = openHelp;
+$('#quizExit').onclick = () => { hideModal('#quiz'); $('#closed').classList.remove('hidden'); };
+$('#quizReady').onclick = async () => {
+  if (answers.every((a, i) => a === RIGHT[i])){ hideModal('#quiz'); startMain(); }
+  else await messageBox('Вы неправильно ответили на некоторые контрольные вопросы. Вы не можете приступить к выполнению работы пока не ответите на все вопросы. Выучите теорию.', 'Информация', 'info');
+};
+
+/* ============================================================
+   Главное окно: переменные модуля dif_Main
+   ============================================================ */
+let appStarted = false;
+let Scale = 1;
+let N = 0, K = 0, S = 0, KK = 0, X0 = 0, Y0 = 0;
+const Kc = [0, 0, 0, 0, 0, 0, 0, 0];             // K1..K7 (индексы 1..7)
+let A = 0, B = 0, F = 0, U = 0, RM = 0, Y = 0, FF = 0;
+const L = Array(8).fill(0), L0 = Array(8).fill(0), LK = Array(8).fill(0);
+let ElementAbr = '', PuskOnly = '';
+let GraphTable = [[], [], [], []];                // GraphTable[1..3][1..20]
+let GraphN = 0, GraphStep = 1;
+let timerId = null, timerInterval = 1, KKstart = 0;
+
+const R0 = 0.071, R1 = 0.326, R2 = 0.459, R3 = 0.561, R4 = 0.653, R5 = 0.714, R6 = 0.857, R7 = 0.97;
+const RR0 = 0.071, RR1 = 0.270, RR2 = 0.330, RR3 = 0.450, RR4 = 0.510, RR5 = 0.530, RR6 = 0.700, RR7 = 0.720;
+const F0 = 0.3, F1 = 1.347, F2 = 2.394, F3 = 3.442, F4 = 4.489, F5 = 5.536,
+      F6 = 0.824, F7 = 1.871, F8 = 2.918, F9 = 3.965, F10 = 5.012, F11 = 6.060;
+const RRR0 = 0.071, RRR1 = 0.346, RRR2 = 0.568, RRR3 = 0.668;
+
+/* ---------- холст «Экран» (tiPhoto) ---------- */
+const photo = $('#photo'), pctx = photo.getContext('2d');
+let photoW = 0, photoH = 0;
+function sizePhoto(){
+  const wrap = $('#photoWrap'), w = wrap.clientWidth, h = wrap.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (w === photoW && h === photoH) return;
+  const old = document.createElement('canvas'); old.width = photo.width; old.height = photo.height;
+  if (photo.width) old.getContext('2d').drawImage(photo, 0, 0);
+  photo.width = Math.round(w * dpr); photo.height = Math.round(h * dpr);
+  photo.style.width = w + 'px'; photo.style.height = h + 'px';
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, w, h);
+  if (old.width) { pctx.save(); pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.drawImage(old, 0, 0); pctx.restore(); }
+  photoW = w; photoH = h;
+}
+function clearPhoto(){ pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, 2000, 2000); }
+function px(x, y){ pctx.fillRect(x, y, 1, 1); }
+// пять пикселей «крестиком», как в Ferum/Aluminum
+function plus(x, y){ px(x, y); px(x + 1, y); px(x - 1, y); px(x, y + 1); px(x, y - 1); }
+
+/* ---------- прогресс ---------- */
+function setGauge(el, p){ el.firstElementChild.style.width = p + '%'; el.lastElementChild.textContent = p + '%'; }
+function setProgress(p){ setGauge($('#gProgress'), p); }
+
+/* ---------- DrawGreed: линейка ---------- */
+function DrawGreed(){
+  if (Scale === 1 || Scale === 2) return;
+  const cx = Math.trunc(photoW / 2), cy = Math.trunc(photoH / 2);
+  pctx.save();
+  pctx.strokeStyle = '#0000ff'; pctx.lineWidth = 1;
+  pctx.beginPath(); pctx.moveTo(0, cy + 0.5); pctx.lineTo(photoW, cy + 0.5); pctx.stroke();
+  pctx.font = '11px ' + getComputedStyle(document.body).fontFamily; pctx.textBaseline = 'top';
+  for (let i = 0; i <= 250; i++){
+    const LineX = dround((i / 50) * (600 * Scale) / Math.sqrt(78.1));
+    let dl = 3;
+    if (i % 5 === 0) dl = 5;
+    if (i % 10 === 0) dl = 8;
+    pctx.beginPath();
+    pctx.moveTo(cx + LineX + 0.5, cy - dl); pctx.lineTo(cx + LineX + 0.5, cy + dl);
+    pctx.moveTo(cx - LineX + 0.5, cy - dl); pctx.lineTo(cx - LineX + 0.5, cy + dl);
+    pctx.stroke();
+    if (i % 10 === 0){
+      const s = String(Math.trunc(i / 10)), w = pctx.measureText(s).width;
+      for (const x of [cx + LineX - 2, cx - LineX - 2]){
+        pctx.fillStyle = '#fff'; pctx.fillRect(x, cy + dl + 2, w, 13);   // Brush = clWhite, bsSolid
+        pctx.fillStyle = '#0000ff'; pctx.fillText(s, x, cy + dl + 2);
+      }
+    }
+  }
+  pctx.restore();
+}
+
+/* ---------- Ferum / Aluminum / Silicium ---------- */
+function ring(R, tol, add, k){
+  if (Math.abs(A - R) < tol){
+    const temp = (A - R) < 0 ? -1 : 1;
+    Y = (R + add) * temp * Math.exp(-sqr((A - R) * 3.5));
+    plus(X0 + dround(Y * RM * Math.cos(F)), Y0 + dround(Y * RM * Math.sin(F)));
+    Kc[k]++;
+  }
+}
+function center(R, mul){
+  if (A < R){
+    Y = A * mul;
+    plus(X0 + dround(Y * RM * Math.cos(F)), Y0 + dround(Y * RM * Math.sin(F)));
+  }
+}
+function begin(){
+  setProgress(dround((K / N) * 100));
+  A = rnd(); B = rnd(); F = B * 6.2832;
+  pctx.fillStyle = '#000';
+}
+function Ferum(){
+  begin();
+  ring(R1, 0.05, 8.000001E-3, 1);
+  ring(R2, 0.015, 0.007, 2);
+  ring(R3, 0.015, 0.002, 3);
+  ring(R4, 0.005, 0.002, 4);
+  ring(R5, 0.01, 0.002, 5);
+  ring(R6, 0.005, 0.002, 6);
+  ring(R7, 0.003, 0.002, 7);
+  center(R0, 1.4);
+}
+function Aluminum(){
+  begin();
+  ring(RR1, 0.05, 8.000001E-3, 1);
+  ring(RR2, 0.04, 0.007, 2);
+  ring(RR3, 0.03, 0.002, 3);
+  ring(RR4, 0.02, 0.002, 4);
+  ring(RR5, 0.01, 0.002, 5);
+  ring(RR6, 0.007, 0.002, 6);
+  ring(RR7, 0.003, 0.002, 7);
+  center(RR0, 1.4);
+}
+// группа рефлексов кремния: цепочка if…else по углам fs[0..5], счёт только в последней ветке
+function siGroup(R, fs, countTol, k){
+  if (Math.abs(A - R) < 0.5){
+    const temp = (A - R) < 0 ? -1 : 1;
+    Y = R + 8.000001E-3 * temp * Math.exp(-sqr((A - R) * 3.5));
+    const spot = f => {
+      const temp2 = (F - f) < 0 ? -1 : 1;
+      FF = f + 8.000001E-3 * temp2 * Math.exp(-sqr((F - f) * 3.5));
+      px(X0 + dround(Y * RM * Math.cos(FF)), Y0 - dround(Y * RM * Math.sin(FF)));
+    };
+    for (let j = 0; j < 5; j++){
+      if (Math.abs(F - fs[j]) < 0.5){ spot(fs[j]); return; }
+    }
+    if (Math.abs(F - fs[5]) < 0.5) spot(fs[5]);
+    if (Math.abs(F - fs[5]) < countTol) Kc[k]++;
+  }
+}
+function Silicium(){
+  begin();
+  siGroup(RRR1, [F0, F1, F2, F3, F4, F5], 0.3, 1);
+  siGroup(RRR2, [F6, F7, F8, F9, F10, F11], 0.15, 2);
+  siGroup(RRR3, [F0, F1, F2, F3, F4, F5], 0.1, 3);
+  center(RRR0, 0.4);
+}
+function ElementChoice(){
+  const idx = Number($('#element').value);
+  if (idx === 0){ Ferum(); return 'Fe'; }
+  if (idx === 1){ Aluminum(); return 'Al'; }
+  Silicium(); return 'Si';
+}
+
+/* ---------- ComboBox1Change ---------- */
+const FE_ONLY = ['Label14','Label15','Label16','Label17','Label21','Label22','Label23','Label24','Label30','Label31','Label32','Label33'];
+let grid = { cols: 10, rows: 2, cells: [] };
+function cell(c, r, v){ (grid.cells[r] ||= [])[c] = v; }
+function ComboBox1Change(){
+  const idx = Number($('#element').value);
+  const fe = idx === 0 || idx === 1;
+  $('#Label4').textContent = fe ? 'K=K1+K2+K3+K4+K5+K6+K7;' : 'K=K1+K2+K3;';
+  FE_ONLY.forEach(id => $('#' + id).classList.toggle('invisible', !fe));
+  const heads = fe ? ['N','K0','K1/K0','K2/K0','K3/K0','K4/K0','K5/K0','K6/K0','K7/K0','K'] : ['N','K0','K1/K0','K2/K0','K3/K0','K'];
+  grid.cols = heads.length; heads.forEach((h, c) => cell(c, 0, h));
+  renderGrid();
+}
+function renderGrid(){
+  const t = $('#sgResults'); const rows = [];
+  for (let r = 0; r < grid.rows; r++){
+    let tr = '<tr>';
+    for (let c = 0; c < grid.cols; c++) tr += '<td>' + (grid.cells[r]?.[c] ?? '') + '</td>';
+    rows.push(tr + '</tr>');
+  }
+  t.innerHTML = rows.join('');
+}
+
+/* ---------- BindData: вкладка «Статистика» ---------- */
+function BindData(fromTimer){
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al') S = Kc[1] + Kc[2] + Kc[3] + Kc[4] + Kc[5] + Kc[6] + Kc[7];
+  if (ElementAbr === 'Si') S = Kc[1] + Kc[2] + Kc[3];
+  if (PuskOnly === 'no'){
+    // ИСПРАВЛЕНО: в оригинале при темпе > 0 таймер на каждом электроне прибавлял к KK всё N,
+    // и доли K/K0 получались в тысячи раз меньше. Теперь K0 = выпущенные до этого пуска + выпущенные в нём.
+    KK = fromTimer ? KKstart + K : KK + N;
+  } else KK = K;
+  for (let i = 1; i <= 5; i++) L[i] = Kc[i] / (S + 0.001);
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al'){ L[6] = Kc[6] / (S + 0.001); L[7] = Kc[7] / (S + 0.001); }
+  for (let i = 1; i <= 7; i++){
+    L0[i] = Math.trunc(L[i] * 1000) / 1000;
+    if ((L[i] - L0[i]) < 0.0005) L[i] = L0[i]; else L[i] = L0[i] + 0.001;
+  }
+  // ИСПРАВЛЕНО: в оригинале при темпе > 0 здесь выводилось K-1 (на один меньше выпущенных)
+  $('#Label26').textContent = 'Выпущено электронов (K0):' + KK;
+  for (let i = 1; i <= 5; i++) $('#Label' + (10 + i)).textContent = `K${i}=` + Kc[i];
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al'){ $('#Label16').textContent = 'K6=' + Kc[6]; $('#Label17').textContent = 'K7=' + Kc[7]; }
+  for (let i = 1; i <= 5; i++) $('#Label' + (17 + i)).textContent = `K${i}/K=` + fmt(roundTo(L[i], -3));
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al'){ $('#Label23').textContent = 'K6/K=' + fmt(roundTo(L[6], -3)); $('#Label24').textContent = 'K7/K=' + fmt(roundTo(L[7], -3)); }
+  for (let i = 1; i <= 5; i++) LK[i] = Kc[i] / KK;
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al'){ LK[6] = Kc[6] / KK; LK[7] = Kc[7] / KK; }
+  for (let i = 1; i <= 5; i++) $('#Label' + (26 + i)).textContent = `K${i}/K0=` + fmt(roundTo(LK[i], -3));
+  if (ElementAbr === 'Fe' || ElementAbr === 'Al'){ $('#Label32').textContent = 'K6/K0=' + fmt(roundTo(LK[6], -3)); $('#Label33').textContent = 'K7/K0=' + fmt(roundTo(LK[7], -3)); }
+  $('#Label25').textContent = 'K=' + S;
+}
+
+/* ---------- доступность меню и кнопок ---------- */
+const ui = {
+  set scaleEnabled(v){ $('#scaleMenu').classList.toggle('disabled', !v); $('#scaleMenuBtn').disabled = !v; },
+  set rowEnabled(v){ $('#rowBtn').disabled = !v; },
+  set graphEnabled(v){ $('#showGraphItem').disabled = !v; },
+};
+function inputError(){ return messageBox('Ошибка ввода данных!', 'Ввод данных.', 'warn'); }
+
+/* ---------- ExperimentBtnClick: «Пуск с добавлением» ---------- */
+async function ExperimentBtnClick(){
+  PuskOnly = 'no';
+  grid.rows = 2;
+  for (let c = 1; c <= 9; c++) cell(c, 1, '');
+  renderGrid();
+  ui.graphEnabled = false;
+  X0 = Math.trunc(photoW / 2); Y0 = Math.trunc(photoH / 2);
+  if (timerId !== null){
+    if (!$('#cbAdd').checked) ui.rowEnabled = true;
+    $('#experimentBtn').textContent = 'Пуск с добавлением';
+    stopTimer();
+    if (!$('#cbAdd').checked) ui.scaleEnabled = true;
+    setProgress(0);
+    return;
+  }
+  K = 0;
+  if (!$('#cbAdd').checked){
+    clearPhoto();
+    S = 0; KK = 0; Kc.fill(0);
+  }
+  const ev = $('#edVoltage').value, en = $('#edNumber').value;
+  if (ev !== '' && en !== ''){
+    try { U = strToFloat(ev); N = strToInt(en); }
+    catch (e){ await messageBox(e.message, 'Ошибка', 'warn'); return; }
+    RM = dround((600 * Scale) / Math.sqrt(U));
+    const pos = Number($('#tbSpeed').value);
+    if (pos > 0){
+      $('#experimentBtn').textContent = 'Стоп';
+      timerInterval = Math.trunc(1 + (20 * (pos - 1)));
+      K = 0; KKstart = KK;
+      ui.scaleEnabled = false; ui.rowEnabled = false;
+      startTimer();
+      return;
+    }
+    for (K = 1; K <= N; K++) ElementAbr = ElementChoice();
+    BindData(false);
+    DrawGreed();
+    setProgress(0);
+  } else await inputError();
+}
+
+/* ---------- TimerExperimentTimer ---------- */
+function startTimer(){ stopTimer(); timerId = setInterval(TimerExperimentTimer, winTimer(timerInterval)); }
+function stopTimer(){ if (timerId !== null){ clearInterval(timerId); timerId = null; } }
+function TimerExperimentTimer(){
+  PuskOnly = 'no';
+  if (K > N){
+    $('#experimentBtn').textContent = 'Пуск с добавлением';
+    if (!$('#cbAdd').checked) ui.rowEnabled = true;
+    stopTimer();
+    if (!$('#cbAdd').checked) ui.scaleEnabled = true;
+    setProgress(0);
+    DrawGreed();
+    return;
+  }
+  K++;
+  setProgress(dround((K / N) * 100));
+  A = rnd(); B = rnd(); F = B * 6.2832;
+  ElementAbr = ElementChoice();
+  BindData(true);
+  DrawGreed();
+}
+
+/* ---------- RowBtnClick: «Одиночный пуск» ---------- */
+function listDialog(){
+  return new Promise(resolve => {
+    showModal('#listDlg'); $('#lVoltage').focus();
+    const done = v => { hideModal('#listDlg'); $('#listOk').onclick = $('#listCancel').onclick = null; resolve(v); };
+    $('#listOk').onclick = () => done(true);
+    $('#listCancel').onclick = () => done(false);
+  });
+}
+async function RowBtnClick(){
+  PuskOnly = 'yes';
+  if (!(await listDialog())) return;
+  GraphTable = [[], [], [], []];
+  ui.graphEnabled = true;
+  X0 = Math.trunc(photoW / 2); Y0 = Math.trunc(photoH / 2);
+  clearPhoto();
+  K = 0; S = 0; Kc.fill(0);
+  const lv = $('#lVoltage').value, ln = $('#lNumber').value, ls = $('#lStep').value;
+  if (lv !== '' && ln !== '' && ls !== ''){
+    let Step;
+    try { U = strToFloat(lv); N = strToInt(ln); Step = strToInt(ls); }
+    catch (e){ await messageBox(e.message, 'Ошибка', 'warn'); return; }
+    if (Step <= 0){ await messageBox('Шаг для измерений должен быть больше нуля.', 'Ошибка', 'warn'); return; }
+    RM = dround((600 * Scale) / Math.sqrt(U));
+    grid.rows = Math.trunc(N / Step) + 1;
+    for (let r = 1; r < grid.rows; r++) grid.cells[r] = [];
+    GraphN = N; GraphStep = Step;
+    for (K = 1; K <= N; K++){
+      ElementAbr = ElementChoice();
+      BindData(false);
+      if (K % Step === 0){
+        const r = Math.trunc(K / Step);
+        cell(0, r, String(r)); cell(1, r, String(K));
+        if (ElementAbr === 'Si'){
+          for (let i = 1; i <= 3; i++) cell(1 + i, r, fmt(roundTo(LK[i], -3)));
+          cell(5, r, String(S));
+        } else {
+          // ИСПРАВЛЕНО: для Al оригинал писал только K1..K5 и ставил K в колонку «K6/K0»,
+          // хотя у алюминия тоже 7 колец. Теперь Al заполняется как Fe.
+          for (let i = 1; i <= 7; i++) cell(1 + i, r, fmt(roundTo(LK[i], -3)));
+          cell(9, r, String(S));
+        }
+        // массив для графика
+        if (r <= 20){
+          if (ElementAbr === 'Si'){ GraphTable[1][r] = LK[1]; GraphTable[2][r] = LK[2]; GraphTable[3][r] = LK[3]; }
+          else { GraphTable[1][r] = LK[1]; GraphTable[2][r] = LK[3]; GraphTable[3][r] = LK[4]; }
+        }
+      }
+    }
+    renderGrid();
+    setProgress(0);
+    DrawGreed();
+    if (await messageBox('Показать график?', 'Эксперимент.', 'ask', [['Да', 'yes', true], ['Нет', 'no']]) === 'yes') showGraph();
+  } else await inputError();
+}
+
+/* ---------- график (dif_Graph.DrawGraph) ---------- */
+const imgs = {};
+['graph_fe_al', 'graph_si'].forEach(n => { const im = new Image(); im.src = `assets/${n}.png`; imgs[n] = im; });
+function showGraph(){
+  showModal('#graphDlg');
+  const c = $('#imGraph'), dpr = window.devicePixelRatio || 1;
+  c.width = 500 * dpr; c.height = 200 * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+  const draw = () => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 500, 200);
+    g.drawImage(ElementAbr === 'Si' ? imgs.graph_si : imgs.graph_fe_al, 0, 0);
+    const cols = ['#0000ff', '#ff00ff', '#ff0000'];   // clBlue, clFuchsia, clRed
+    const last = Math.min(20, Math.trunc(GraphN / GraphStep));
+    for (let s = 1; s <= 3; s++){
+      g.strokeStyle = cols[s - 1]; g.lineWidth = 1; g.beginPath();
+      // ИСПРАВЛЕНО: в оригинале первая точка умножалась на 100 вместо 1000,
+      // и каждая линия начиналась почти с нуля
+      g.moveTo(50, 150 - dround((GraphTable[s][1] || 0) * 1000));
+      for (let i = 2; i <= last; i++) g.lineTo(50 + (i - 1) * 20, 150 - dround((GraphTable[s][i] || 0) * 1000));
+      g.stroke();
+    }
+  };
+  const im = ElementAbr === 'Si' ? imgs.graph_si : imgs.graph_fe_al;
+  im.complete ? draw() : (im.onload = draw);
+  $('#graphLabel2').textContent = 'Количество выпущеных электронов равно N*' + $('#lStep').value;
+}
+$('#graphClose').onclick = () => hideModal('#graphDlg');
+
+/* ---------- масштаб x1..x4 ---------- */
+function setScale(s){
+  $$('[data-scale]').forEach(b => b.classList.toggle('checked', Number(b.dataset.scale) === s));
+  $('#label34').classList.toggle('invisible', s < 3);
+  $('#label35').classList.toggle('invisible', s < 3);
+  Scale = s;
+  clearPhoto();
+  Kc.fill(0); S = 0;
+}
+
+/* ---------- подсказка с радиусом (tiPhotoMouseMove) ---------- */
+const hint = $('#hint');
+$('#photoWrap').addEventListener('mousemove', e => {
+  const r = photo.getBoundingClientRect();
+  const X = Math.trunc(e.clientX - r.left), Yp = Math.trunc(e.clientY - r.top);
+  const w2 = Math.trunc(photoW / 2), h2 = Math.trunc(photoH / 2);
+  let t;
+  if (Scale === 1 || Scale === 2) t = 'Для проведения измерений выберите масштаб х3 или х4';
+  if (Scale === 3) t = 'R = ' + fmt(roundTo(Math.sqrt(sqr(Math.trunc((w2 - X) / 4)) + sqr(Math.trunc((h2 - Yp) / 4))), -1));
+  if (Scale === 4) t = 'R = ' + fmt(roundTo(Math.sqrt(sqr((w2 - X) / 5.47) + sqr((h2 - Yp) / 5.47)), -1));
+  hint.textContent = t; hint.classList.remove('hidden');
+  hint.style.left = (e.clientX + 14) + 'px'; hint.style.top = (e.clientY + 18) + 'px';
+});
+$('#photoWrap').addEventListener('mouseleave', () => hint.classList.add('hidden'));
+
+/* ---------- меню ---------- */
+function closeMenus(){ $$('.menu.open,.submenu.open').forEach(m => m.classList.remove('open')); }
+$$('.menu > button').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  const m = b.parentElement, was = m.classList.contains('open');
+  closeMenus(); if (!was) m.classList.add('open');
+}));
+$$('.menu > button').forEach(b => b.addEventListener('mouseenter', () => {
+  if ($('.menu.open') && !b.parentElement.classList.contains('open')){ closeMenus(); b.parentElement.classList.add('open'); }
+}));
+$('#scaleMenuBtn').addEventListener('click', e => { e.stopPropagation(); $('#scaleMenu').classList.toggle('open'); });
+document.addEventListener('click', closeMenus);
+$$('[data-scale]').forEach(b => b.addEventListener('click', () => { closeMenus(); setScale(Number(b.dataset.scale)); }));
+$$('[data-act]').forEach(b => b.addEventListener('click', () => {
+  closeMenus();
+  const a = b.dataset.act;
+  if (a === 'help') openHelp();
+  if (a === 'about') showModal('#about');
+  if (a === 'demo') openDemo();
+  if (a === 'mpr') openMpr();
+  if (a === 'graph') showGraph();
+  if (a === 'exit'){ stopTimer(); demoStop(); $('#app').classList.add('hidden'); $('#closed').classList.remove('hidden'); }
+}));
+
+/* ---------- вкладки ---------- */
+$$('#mainTabs .tab').forEach(t => t.addEventListener('click', () => {
+  $$('#mainTabs .tab').forEach(x => x.classList.toggle('active', x === t));
+  $$('.page').forEach(p => p.classList.toggle('active', p.id === t.dataset.page));
+}));
+
+/* ---------- прочие обработчики главного окна ---------- */
+$('#experimentBtn').onclick = ExperimentBtnClick;
+$('#rowBtn').onclick = RowBtnClick;
+$('#element').onchange = ComboBox1Change;
+$('#cbAdd').onchange = () => { const c = $('#cbAdd').checked; ui.scaleEnabled = !c; ui.rowEnabled = !c; };
+$('#tbSpeed').oninput = () => {   // tbSpeedChange
+  timerInterval = Number($('#tbSpeed').value) || 1;
+  if (timerId !== null) startTimer();
+};
+window.addEventListener('resize', () => { if (appStarted) sizePhoto(); });
+
+function startMain(){   // FormCreate + FormShow
+  appStarted = true;
+  $('#app').classList.remove('hidden');
+  ['N','K0','K1/K0','K2/K0','K3/K0','K4/K0','K5/K0','K6/K0','K7/K0','K'].forEach((h, c) => cell(c, 0, h));
+  renderGrid();
+  sizePhoto();
+  X0 = Math.trunc(photoW / 2); Y0 = Math.trunc(photoH / 2);
+}
+
+/* ============================================================
+   Демонстрация (dif_Demo)
+   ============================================================ */
+const dPhoto = $('#demoPhoto'), dPhoto2 = $('#tiPhoto2');
+const dctx = dPhoto.getContext('2d'), dctx2 = dPhoto2.getContext('2d');
+(function(){
+  const dpr = window.devicePixelRatio || 1;
+  dPhoto.width = 200 * dpr; dPhoto.height = 200 * dpr; dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  dPhoto2.width = 200 * dpr; dPhoto2.height = 5 * dpr; dctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+})();
+const demo = { K: 0, K1: 0, N: 0, RM: 0, X0: 100, Y0: 100, X00: 100, Y00: 2, CoefChastota: 10, timer: null, emul: '#000', pen: '#fff' };
+const dVis = (sel, v) => $(sel).classList.toggle('invisible', !v);
+
+function demoFerum(){
+  const d = demo;
+  setGauge($('#demoProgress'), dround((d.K / d.N) * 100));
+  const A = rnd(), B = rnd(), CoefPlosk = rnd(), CoefPlosk2 = rnd();
+  const tempp1 = rnd() > 0.5 ? 1 : -1, tempp2 = rnd() > 0.5 ? 1 : -1;
+  const F = B * 6.2832;
+  dctx.fillStyle = dctx2.fillStyle = d.pen;
+  const rings = [[R1, 0.05, 8.000001E-3], [R2, 0.015, 0.007], [R3, 0.015, 0.002], [R4, 0.005, 0.002], [R5, 0.01, 0.002], [R6, 0.005, 0.002], [R7, 0.003, 0.002]];
+  for (const [R, tol, add] of rings){
+    if (Math.abs(A - R) < tol){
+      const temp = (A - R) < 0 ? -1 : 1;
+      const Y = (R + add) * temp * Math.exp(-sqr((A - R) * 3.5));
+      dctx.fillRect(d.X0 + dround(Y * d.RM * Math.cos(F)), d.Y0 + dround(Y * d.RM * Math.sin(F)), 1, 1);
+      if (d.K % d.CoefChastota === 0)
+        dctx2.fillRect(d.X00 + tempp1 * dround(d.RM * R) + dround(1 * CoefPlosk), d.Y00 + tempp2 * dround(2 * CoefPlosk2), 1, 1);
+      d.K1++;
+    }
+  }
+  if (A < R0){
+    const Y = A * 1.4;
+    dctx.fillRect(d.X0 + dround(Y * d.RM * Math.cos(F)), d.Y0 + dround(Y * d.RM * Math.sin(F)), 1, 1);
+    if (d.K % dround(d.CoefChastota / 2) === 0)
+      dctx2.fillRect(d.X00 + tempp1 * dround(d.RM * CoefPlosk * R0), d.Y00 + tempp2 * dround(2 * CoefPlosk2), 1, 1);
+    d.K1++;
+  }
+}
+function demoStop(){ if (demo.timer !== null){ clearInterval(demo.timer); demo.timer = null; } }
+function demoColors(){
+  if ($('#demoLight').checked){ demo.emul = '#fff'; demo.pen = '#000'; }
+  else { demo.emul = '#000'; demo.pen = '#fff'; }
+}
+function demoNumber(){ try { return strToInt($('#electronsNumber').value); } catch { return demo.N; } }
+function ResetAndCreatAction(){
+  const d = demo;
+  d.X00 = 100; d.Y00 = 2;
+  dctx2.fillStyle = d.emul; dctx2.fillRect(0, 0, 200, 5);
+  d.K = 0; d.K1 = 0;
+  d.RM = dround(600 / Math.sqrt(50));
+  dctx.fillStyle = d.emul; dctx.fillRect(0, 0, 200, 200);
+  d.N = demoNumber();
+  d.X0 = 100; d.Y0 = 100;
+  d.CoefChastota = 10;
+  demoStop();
+  $('#btnStart').disabled = false; $('#demoLight').disabled = false;
+  $('#btnStop').disabled = true; $('#btnReset').disabled = true;
+  dVis('#demoLabel12', false); dVis('#demoLabel13', false);
+  dVis('#demoLabel1', true); dVis('#demoLabel5', true); dVis('#demoPhoto', true);
+  dVis('#imgRayFirst', false); dVis('#imgRayTwo', false);
+  setGauge($('#demoProgress'), 0);
+}
+function demoTick(){
+  const d = demo;
+  if (d.K > d.N){
+    demoStop();
+    dVis('#imgRayFirst', false); dVis('#imgRayTwo', false);
+    $('#btnStart').disabled = true; $('#btnStop').disabled = true;
+  }
+  if (d.K <= d.N){ d.K++; demoFerum(); $('#demoLabel13').textContent = String(d.K1); }
+}
+$('#btnStart').onclick = () => {
+  demoStop(); demo.timer = setInterval(demoTick, winTimer(5));
+  dVis('#demoLabel12', true); dVis('#demoLabel13', true);
+  dVis('#imgRayFirst', true); dVis('#imgRayTwo', true);
+  $('#demoLight').disabled = true; $('#btnStart').disabled = true;
+  $('#btnStop').disabled = false; $('#btnReset').disabled = false;
+};
+$('#btnStop').onclick = () => {
+  demoStop();
+  $('#btnStart').disabled = false; $('#btnStop').disabled = true;
+  dVis('#imgRayFirst', false); dVis('#imgRayTwo', false);
+};
+$('#btnReset').onclick = ResetAndCreatAction;
+$('#electronsNumber').oninput = () => { demo.N = demoNumber(); };
+$('#demoLight').onchange = () => {
+  demoColors();
+  dctx.fillStyle = demo.emul; dctx.fillRect(0, 0, 200, 200);
+  dctx2.fillStyle = demo.emul; dctx2.fillRect(0, 0, 200, 5);
+};
+function openDemo(){ showModal('#demoDlg'); }
+$('#demoClose').onclick = () => { hideModal('#demoDlg'); ResetAndCreatAction(); };   // FormClose
+demoColors(); ResetAndCreatAction();                                                 // FormCreate
+
+/* ============================================================
+   Определение межплоскостных расстояний (dif_MPR)
+   ============================================================ */
+const MPR_L = 757;
+(function buildMpr(){
+  const t = $('#mprTable');
+  for (let i = 1; i <= 5; i++){
+    const tr = document.createElement('tr');
+    let h = `<td>${i}</td><td id="n${i}"></td>`;
+    for (let j = 1; j <= 4; j++) h += `<td class="rv"><i>R</i><sub>${i},${j}</sub>= <input id="r${i}${j}"></td>`;
+    h += `<td class="res"><span id="d${i}"></span><span id="p${i}"></span></td>`;
+    tr.innerHTML = h; t.appendChild(tr);
+  }
+})();
+const MPR_FIELDS = ['v1','v2','v3','v4','l1','l2','l3','l4'];
+for (let i = 1; i <= 5; i++) for (let j = 1; j <= 4; j++) MPR_FIELDS.push(`r${i}${j}`);
+function elementsChange(){
+  const n = $('#mprElement').value === '0' ? [1, 1, 1, 2, 1] : [1, 1, 1, 1, 2];
+  n.forEach((v, i) => { $('#n' + (i + 1)).textContent = String(v); });
+}
+$('#mprElement').onchange = () => { elementsChange(); saveMprInputs(); };
+// значения полей сохраняются в браузере, чтобы не набирать их заново после закрытия
+function saveMprInputs(){
+  try {
+    const o = { el: $('#mprElement').value };
+    MPR_FIELDS.forEach(id => o[id] = $('#' + id).value);
+    localStorage.setItem('difraction.mpr', JSON.stringify(o));
+  } catch {}
+}
+(function loadMprInputs(){
+  try {
+    const o = JSON.parse(localStorage.getItem('difraction.mpr') || 'null');
+    if (o){ $('#mprElement').value = o.el ?? '0'; MPR_FIELDS.forEach(id => { if (o[id] != null) $('#' + id).value = o[id]; }); }
+  } catch {}
+})();
+MPR_FIELDS.forEach(id => $('#' + id).addEventListener('input', saveMprInputs));
+elementsChange();
+
+const StringToNormalFloat = s => (s === '' || s === '0') ? 1 : strToFloat(s);
+const StringToNormalFloatWithNull = s => s === '' ? 0 : strToFloat(s);
+let mprText = '';
+async function mprCalc(){
+  const val = id => $('#' + id).value;
+  let n, l, r;
+  try {
+    n = [1, 2, 3, 4, 5].map(i => strToInt($('#n' + i).textContent));
+    l = [1, 2, 3, 4].map(i => StringToNormalFloatWithNull(val('l' + i)));
+    MPR_FIELDS.slice(0, 4).forEach(id => StringToNormalFloatWithNull(val(id)));   // V проверяются, но в формулу не входят (как в оригинале)
+    r = [1, 2, 3, 4, 5].map(i => [1, 2, 3, 4].map(j => StringToNormalFloat(val(`r${i}${j}`))));
+  } catch (e){ await messageBox(e.message, 'Ошибка', 'warn'); return; }
+  const dCap = [], pCap = [];
+  for (let i = 0; i < 5; i++){
+    const d = [0, 1, 2, 3].map(j => roundTo(n[i] * (MPR_L / r[i][j]) * l[j], -4));
+    const dO = roundTo((d[0] + d[1] + d[2] + d[3]) / 4, -4);
+    dCap[i] = fmt(roundTo(dO, -2));
+    pCap[i] = '±' + fmt(roundTo(Math.sqrt((sqr(d[0] - dO) + sqr(d[1] - dO) + sqr(d[2] - dO) + sqr(d[3] - dO)) / 12), -3));
+    $('#d' + (i + 1)).textContent = dCap[i];
+    $('#p' + (i + 1)).textContent = pCap[i];
+  }
+  // текст файла mpr_result.txt — в точности как WriteLn в TMPRForm.Button1Click
+  const elText = $('#mprElement').selectedOptions[0].textContent;
+  const lines = [];
+  lines.push('Данные по расчётам МПР (образец ' + elText + ')');
+  lines.push('');
+  lines.push('V1 = ' + val('v1') + 'кВ; ' + 'V2 = ' + val('v2') + 'кВ; ' + 'V3 = ' + val('v3') + 'кВ; ' + 'V4 = ' + val('v4') + 'кВ; ');
+  lines.push('L1 = ' + val('l1') + 'Ангстрем; ' + 'L2 = ' + val('l2') + 'Ангстрем; ' + 'L3 = ' + val('l3') + 'Ангстрем; ' + 'L4 = ' + val('l4') + 'Ангстрем; ');
+  for (let i = 1; i <= 5; i++){
+    let s = '';
+    for (let j = 1; j <= 4; j++) s += `R${i}${j} = ` + val(`r${i}${j}`) + 'мм; ';
+    lines.push(s + `<d${i}> = (` + dCap[i - 1] + pCap[i - 1] + ')Ангстрем; ');
+  }
+  mprText = lines.join('\r\n') + '\r\n';
+  $('#mprSave').disabled = false;
+}
+$('#mprCalc').onclick = mprCalc;
+$('#mprSave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + mprText], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'mpr_result.txt'; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+function openMpr(){ showModal('#mprDlg'); }
+$('#mprClose').onclick = () => hideModal('#mprDlg');
+
+/* ---------- Enter / Escape в диалогах ---------- */
+document.addEventListener('keydown', e => {
+  if (!$('#msgDlg').classList.contains('hidden')){
+    if (e.key === 'Enter'){ e.preventDefault(); $('#msgFoot .primary')?.click(); }
+    return;
+  }
+  if (!$('#listDlg').classList.contains('hidden')){
+    if (e.key === 'Enter'){ e.preventDefault(); $('#listOk').click(); }
+    if (e.key === 'Escape'){ e.preventDefault(); $('#listCancel').click(); }
+    return;
+  }
+  if (e.key === 'Escape'){
+    if (!$('#graphDlg').classList.contains('hidden')) hideModal('#graphDlg');
+    else if (!$('#mprDlg').classList.contains('hidden')) hideModal('#mprDlg');
+    else if (!$('#demoDlg').classList.contains('hidden')) $('#demoClose').click();
+    else if (appStarted && !$('#about').classList.contains('hidden')) hideModal('#about');
+    closeMenus();
+  }
+});
+
+/* ---------- старт: окно «О программе» ---------- */
+showModal('#about');
+$('#aboutOk').focus();
+</script>
+</body>
+</html>
