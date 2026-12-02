@@ -44,31 +44,102 @@ def simulate(E_field, B_field, r0, v0, t_end, max_step, q=Q, m=M):
                      rtol=1e-10, atol=1e-14, max_step=max_step)
 
 
-def plot_results(sol, title, fname, potential=None, q=Q, m=M):
-    """Траектория + характеристики движения."""
+FIELD_STYLE = (("E", "tab:red"), ("B", "tab:blue"))
+
+
+def _grid(lo, hi, n=5, shift=0.0):
+    """n точек внутри [lo, hi] с отступом от краёв; shift сдвигает сетку на долю шага."""
+    step = (hi - lo) / n
+    return lo + step * (np.arange(n) + 0.5 + shift)
+
+
+def _span(v):
+    pad = 0.1 * np.ptp(v) or 1e-3           # у плоской траектории размах по оси бывает нулевой
+    return v.min() - pad, v.max() + pad
+
+
+def draw_field_2d(ax, fields, pts, i, j):
+    """Направление полей в проекции на оси i, j: стрелки в плоскости, ⊙/⊗ поперёк неё."""
+    k = 3 - i - j                           # третья ось, вдоль неё берём середину траектории
+    normal = np.cross(np.eye(3)[i], np.eye(3)[j])   # направление «на нас»
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+    both = all(f is not None for f in fields)
+    for n_field, ((name, color), f) in enumerate(zip(FIELD_STYLE, fields)):
+        if f is None:
+            continue
+        shift = 0.5 * n_field if both else 0.0      # B на полшага от E, чтобы значки не накладывались
+        a_s, b_s, u, v, dots = [], [], [], [], {1: [], -1: []}
+        for a in _grid(*xlim, shift=shift - 0.25 * both):
+            for b in _grid(*ylim, shift=shift - 0.25 * both):
+                r = np.zeros(3); r[i], r[j], r[k] = a, b, pts[k].mean()
+                F = f(r)
+                full = np.linalg.norm(F)
+                if full == 0:
+                    continue
+                inplane = np.hypot(F[i], F[j])
+                if inplane > 0.2 * full:
+                    a_s.append(a); b_s.append(b); u.append(F[i] / inplane); v.append(F[j] / inplane)
+                else:
+                    dots[1 if F @ normal > 0 else -1].append((a, b))
+        if a_s:
+            ax.quiver(a_s, b_s, u, v, color=color, alpha=0.6, pivot="middle", width=0.006, label=name)
+        for sign, marker in ((1, r"$\odot$"), (-1, r"$\otimes$")):
+            if dots[sign]:
+                pa, pb = zip(*dots[sign])
+                ax.scatter(pa, pb, marker=marker, s=120, c=color, alpha=0.6, label=name if not a_s else None)
+    ax.set_xlim(xlim); ax.set_ylim(ylim)
+    ax.legend(loc="upper right", fontsize=8)
+
+
+def draw_field_3d(ax, fields, pts):
+    spans = [_span(p) for p in pts]
+    sizes = np.array([hi - lo for lo, hi in spans])
+    for (name, color), f in zip(FIELD_STYLE, fields):
+        if f is None:
+            continue
+        P, V = [], []
+        for a in _grid(*spans[0], 3):
+            for b in _grid(*spans[1], 3):
+                for c in _grid(*spans[2], 3):
+                    F = f(np.array([a, b, c]))
+                    if np.linalg.norm(F) > 0:
+                        P.append((a, b, c)); V.append(0.25 * sizes * F / np.linalg.norm(F))  # длина под размах каждой оси
+        if P:
+            P, V = np.array(P), np.array(V)
+            ax.quiver(*P.T, *V.T, color=color, alpha=0.5, label=name)
+
+
+def plot_results(sol, title, fname, potential=None, q=Q, m=M, E_field=None, B_field=None):
+    """Траектория + характеристики движения. Если переданы поля, на траектории видно их направление."""
     t = sol.t
     x, y, z = sol.y[:3]
     vx, vy, vz = sol.y[3:]
     speed = np.sqrt(vx**2 + vy**2 + vz**2)
     kin = 0.5 * m * speed**2
+    fields = (E_field, B_field)
 
     fig = plt.figure(figsize=(14, 9))
     fig.suptitle(title, fontsize=14)
 
     ax1 = fig.add_subplot(2, 3, 1, projection="3d")
     ax1.plot(x, y, z, lw=0.8)
+    draw_field_3d(ax1, fields, sol.y[:3])
     ax1.scatter(x[0], y[0], z[0], c="g", label="старт")
     ax1.scatter(x[-1], y[-1], z[-1], c="r", label="финиш")
     ax1.set_xlabel("x, м"); ax1.set_ylabel("y, м"); ax1.set_zlabel("z, м")
-    ax1.set_title("Траектория 3D"); ax1.legend()
+    ax1.set_title("Траектория 3D"); ax1.legend(fontsize=8)
 
     ax2 = fig.add_subplot(2, 3, 2)
     ax2.plot(x, y, lw=0.8)
+    ax2.set_aspect("equal", "datalim"); ax2.apply_aspect()   # сначала итоговые границы, потом сетка стрелок
+    draw_field_2d(ax2, fields, sol.y[:3], 0, 1)
     ax2.set_xlabel("x, м"); ax2.set_ylabel("y, м")
-    ax2.set_title("Проекция XY"); ax2.set_aspect("equal", "datalim"); ax2.grid()
+    ax2.set_title("Проекция XY"); ax2.grid()
 
     ax3 = fig.add_subplot(2, 3, 3)
     ax3.plot(x, z, lw=0.8)
+    ax3.set_xlim(_span(x)); ax3.set_ylim(_span(z))
+    draw_field_2d(ax3, fields, sol.y[:3], 0, 2)
     ax3.set_xlabel("x, м"); ax3.set_ylabel("z, м")
     ax3.set_title("Проекция XZ"); ax3.grid()
 
@@ -120,7 +191,7 @@ def case1():
     a = Q * E0 / M
     print(f"  ускорение a = {a} м/с^2 (теория: парабола y = a_y x^2 / (2 v0^2))")
     plot_results(sol, "1. Однородное электрическое поле", "case1_uniform_E.png",
-                 potential=lambda p: -E0 @ p)
+                 potential=lambda p: -E0 @ p, E_field=lambda r: E0)
     return sol
 
 
@@ -139,7 +210,7 @@ def case2():
     sol = simulate(zero, lambda r: B0, np.zeros(3), v0,
                    t_end=4 * T, max_step=T / 200)
     plot_results(sol, "2. Однородное магнитное поле (винтовая линия)",
-                 "case2_uniform_B.png")
+                 "case2_uniform_B.png", B_field=lambda r: B0)
     return sol
 
 
@@ -158,7 +229,7 @@ def case3():
     vx_mean = (sol.y[0][-1] - sol.y[0][0]) / (sol.t[-1] - sol.t[0])  # целое число периодов
     print(f"  численно: средняя vx = {vx_mean:.3e} м/с")
     plot_results(sol, "3. Скрещенные E и B (циклоида)", "case3_crossed_EB.png",
-                 potential=lambda p: -E0 @ p)
+                 potential=lambda p: -E0 @ p, E_field=lambda r: E0, B_field=lambda r: B0)
     return sol
 
 
@@ -185,7 +256,7 @@ def case4():
                    v0=np.array([0.0, 0.7 * v_circ, 2e5]),
                    t_end=6e-7, max_step=5e-10)
     plot_results(sol, "4. Неоднородное электрическое поле E ~ r/r^3",
-                 "case4_nonuniform_E.png", potential=phi)
+                 "case4_nonuniform_E.png", potential=phi, E_field=E_field)
     return sol
 
 
@@ -210,7 +281,7 @@ def case5():
                    t_end=40 * T0, max_step=T0 / 100)
     print(f"  численно: max |z| = {np.max(np.abs(sol.y[2])):.3e} м")
     plot_results(sol, "5. Неоднородное магнитное поле (магнитное зеркало)",
-                 "case5_nonuniform_B.png")
+                 "case5_nonuniform_B.png", B_field=B_field)
     return sol
 
 

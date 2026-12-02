@@ -24,7 +24,7 @@ C = 2.998e8        # скорость света, м/с
 E = 1.602e-19      # заряд электрона, Кл
 M = 0.911e-30      # масса электрона, кг
 L_MM = 757.0       # постоянная «виртуального электронографа», мм
-A_FE = 2.87        # ребро кубической ячейки железа, Å
+A_FE = 0.287       # ребро кубической ячейки железа, нм
 DR = 0.5           # погрешность измерения радиуса, мм (кольцо толщиной ~1 мм)
 
 # Измеренные радиусы колец железа, мм, масштаб x4. Ключ — напряжение в кВ,
@@ -55,9 +55,9 @@ SINGLE_RUN = [
 
 
 def wavelength(v_kv):
-    """Длина волны де Бройля, Å, точная формула (10) с поправкой теории относительности."""
+    """Длина волны де Бройля, нм, точная формула (10) с поправкой теории относительности."""
     v = v_kv * 1e3
-    return H / math.sqrt(2 * M * E * v * (1 + E * v / (2 * M * C**2))) * 1e10
+    return H / math.sqrt(2 * M * E * v * (1 + E * v / (2 * M * C**2))) * 1e9
 
 
 def fit_through_zero(x, y):
@@ -73,7 +73,7 @@ def miller(s):
             if t[0] >= t[1] >= t[2] and sum(i * i for i in t) == s]
 
 
-C1 = H / math.sqrt(2 * M * E * 1e3) * 1e10   # Å·кВ^½, λ = C1 / √(V(1 + C2·V)), V в кВ
+C1 = H / math.sqrt(2 * M * E * 1e3) * 1e9    # нм·кВ^½, λ = C1 / √(V(1 + C2·V)), V в кВ
 C2 = E * 1e3 / (2 * M * C**2)                  # кВ⁻¹
 
 
@@ -99,10 +99,10 @@ def exercise2():
     volts = np.array(sorted(RADII))
     x = 1 / np.sqrt(volts * (1 + C2 * volts))
     assert np.allclose(C1 * x, [wavelength(v) for v in volts])   # та же λ, что по точной формуле
-    print(f"\nУпражнение 2, C1 = {C1:.4f} Å·кВ^½, C2 = {C2:.3e} кВ⁻¹")
-    print(" V, кВ   1/√(V(1+C2V))   λ, Å     R2, мм   R3, мм")
+    print(f"\nУпражнение 2, C1 = {C1:.4f} нм·кВ^½, C2 = {C2:.3e} кВ⁻¹")
+    print(" V, кВ   1/√(V(1+C2V))   λ, нм     R2, мм   R3, мм")
     for v, xi in zip(volts, x):
-        print(f" {v:4d}   {xi:.4f}          {C1 * xi:.4f}   {RADII[v][1]:6.1f}   {RADII[v][2]:6.1f}")
+        print(f" {v:4d}   {xi:.4f}          {C1 * xi:.5f}   {RADII[v][1]:6.1f}   {RADII[v][2]:6.1f}")
     fig, ax = plt.subplots(figsize=(8, 5))
     xx = np.linspace(0, x.max() * 1.08, 50)
     fits = {}
@@ -112,7 +112,7 @@ def exercise2():
         corr = np.corrcoef(x, r)[0, 1]
         d = L_MM * C1 / k   # из R = λL/d = C1·x·L/d, порядок n = 1
         fits[ring] = (k, dk, corr, d)
-        print(f" кольцо {ring}: R = k·x, k = {k:.1f} ± {dk:.1f} мм·кВ^½, r = {corr:.5f}, d = L·C1/k = {d:.3f} Å")
+        print(f" кольцо {ring}: R = k·x, k = {k:.1f} ± {dk:.1f} мм·кВ^½, r = {corr:.5f}, d = L·C1/k = {d:.4f} нм")
         ax.errorbar(x, r, yerr=DR, fmt="o", ms=7, capsize=4, color=color, label=f"кольцо {ring}, измерения")
         ax.plot(xx, k * xx, color=color, lw=1.8, label=f"кольцо {ring}: R = {k:.0f}·x")
     ax.set(title="Зависимость радиуса кольца от 1/√(V(1+C₂V))",
@@ -128,8 +128,8 @@ def exercise2():
 def exercise3():
     v = 30
     lam = wavelength(v)
-    print(f"\nУпражнение 3, V = {v} кВ, λ = {lam:.4f} Å")
-    print(" №   R, мм   n   d, Å            (a/d)²   ≈   hkl")
+    print(f"\nУпражнение 3, V = {v} кВ, λ = {lam:.5f} нм")
+    print(" №   R, мм   n   d, нм            (a/d)²   ≈   hkl")
     rows = []
     for i, (r, n) in enumerate(zip(RADII[v][:5], ORDER), start=1):
         d = n * lam * L_MM / r
@@ -138,7 +138,7 @@ def exercise3():
         s_int = round(s)
         hkl = miller(s_int)
         rows.append((i, r, n, d, dd, s, s_int, hkl))
-        print(f" {i}   {r:5.1f}   {n}   {d:.3f} ± {dd:.3f}   {s:5.2f}   {s_int:2d}   {hkl}")
+        print(f" {i}   {r:5.1f}   {n}   {d:.4f} ± {dd:.4f}   {s:5.2f}   {s_int:2d}   {hkl}")
     return rows
 
 
