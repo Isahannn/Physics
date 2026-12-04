@@ -1,292 +1,496 @@
-"""
-Моделирование движения заряженной частицы в электрических и магнитных полях.
+"""Лабораторная работа 4. Движение электрона в пяти полях (метод средней точки).
+Графики сохраняются в PNG рядом со скриптом."""
 
-Уравнение движения (нерелятивистское):
-    m dv/dt = q (E(r) + v x B(r))
 
-Случаи:
-    1. Однородное электрическое поле
-    2. Однородное магнитное поле
-    3. Однородное электромагнитное поле (E перпендикулярно B -> циклоида)
-    4. Неоднородное электрическое поле (кулоновское поле неподвижного заряда)
-    5. Неоднородное магнитное поле (магнитная бутылка / "зеркало")
+# # Смоделировать траекторию и характеристики движения частицы в пяти полях:
+# 1. однородное электрическое поле;
+# 2. однородное магнитное поле;
+# 3. однородное электромагнитное поле;
+# 4. неоднородное электрическое поле;
+# 5. неоднородное магнитное поле.
+# 
+# Частицей будет электрон. На заряженную частицу в полях действует сила Лоренца
+# 
+# $$\vec F = q\left(\vec E + [\vec v \times \vec B]\right), \qquad m\frac{d\vec v}{dt} = \vec F.$$
+# 
+# Однородные поля задаём константой, неоднородные - функцией координат.
+# Интегрирование по времени делаем методом Эйлера.
 
-Для каждого случая строится траектория (3D и проекции) и характеристики:
-скорость, кинетическая энергия, сохраняющиеся величины.
-Графики сохраняются в PNG рядом со скриптом.
-
-Зависимости: numpy, scipy, matplotlib
-"""
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.integrate import solve_ivp
 
-# ----------------------------- константы ---------------------------------
-E_CH = 1.602176634e-19      # элементарный заряд, Кл
-M_E = 9.1093837e-31         # масса электрона, кг
-K_COUL = 8.9875517923e9     # постоянная Кулона, Н*м^2/Кл^2
+e   = 1.602e-19       # элементарный заряд, Кл
+m   = 9.109e-31       # масса электрона, кг
+c   = 2.998e8         # скорость света, м/с
+mu0 = 4*np.pi*1e-7    # магнитная постоянная, Гн/м
+q   = -e              # заряд электрона, Кл
 
-# Частица: электрон (можно поменять на протон: q=+E_CH, m=1.6726e-27)
-Q = -E_CH
-M = M_E
+plt.rcParams['figure.dpi'] = 100
 
 
-# ----------------------------- ядро расчёта ------------------------------
-def simulate(E_field, B_field, r0, v0, t_end, max_step, q=Q, m=M):
-    """Численно решает m dv/dt = q(E + v x B). Возвращает объект solve_ivp."""
-    def rhs(t, y):
-        r, v = y[:3], y[3:]
-        a = (q / m) * (E_field(r) + np.cross(v, B_field(r)))
-        return np.concatenate([v, a])
-
-    y0 = np.concatenate([r0, v0])
-    return solve_ivp(rhs, (0.0, t_end), y0, method="DOP853",
-                     rtol=1e-10, atol=1e-14, max_step=max_step)
+def vector_product(a, b):
+    """Векторное произведение a x b (быстрее, чем np.cross)."""
+    return np.array([a[1]*b[2] - a[2]*b[1],
+                     a[2]*b[0] - a[0]*b[2],
+                     a[0]*b[1] - a[1]*b[0]])
 
 
-FIELD_STYLE = (("E", "tab:red"), ("B", "tab:blue"))
+def simulate_trajectory(E_func, B_func, r0, v0, dt, steps, stop=None):
+    """Считает движение электрона. E_func(r) и B_func(r) - поля в точке r.
+    stop(r) - необязательное условие остановки (например, электрон долетел до анода).
+    Возвращает координаты r и скорости v (строка - один момент времени)."""
+    r = np.zeros((steps, 3))
+    v = np.zeros((steps, 3))
+    r[0] = r0
+    v[0] = v0
+
+    for i in range(steps - 1):
+        # если задано условие остановки и оно выполнилось - заканчиваем расчёт
+        if stop is not None and stop(r[i]):
+            return r[:i + 1], v[:i + 1]
+
+        # ускорение в начале шага: a = q/m * (E + v x B)
+        a = q * (E_func(r[i]) + vector_product(v[i], B_func(r[i]))) / m
+
+        # смотрим, где окажется электрон в середине шага
+        v_mid = v[i] + a * dt/2
+        r_mid = r[i] + v[i] * dt/2
+
+        # ускорение в середине шага и полный шаг с ним
+        a_mid = q * (E_func(r_mid) + vector_product(v_mid, B_func(r_mid))) / m
+        v[i+1] = v[i] + a_mid * dt
+        r[i+1] = r[i] + v_mid * dt
+
+    return r, v
 
 
-def _grid(lo, hi, n=5, shift=0.0):
-    """n точек внутри [lo, hi] с отступом от краёв; shift сдвигает сетку на долю шага."""
-    step = (hi - lo) / n
-    return lo + step * (np.arange(n) + 0.5 + shift)
+def get_acceleration(E_func, B_func, r, v):
+    """Ускорение электрона во всех точках траектории."""
+    return np.array([q * (E_func(r[i]) + vector_product(v[i], B_func(r[i]))) / m
+                     for i in range(len(r))])
 
 
-def _span(v):
-    pad = 0.1 * np.ptp(v) or 1e-3           # у плоской траектории размах по оси бывает нулевой
-    return v.min() - pad, v.max() + pad
+def field_along(F_func, r):
+    """Значение поля во всех точках траектории."""
+    return np.array([F_func(p) for p in r])
 
 
-def draw_field_2d(ax, fields, pts, i, j):
-    """Направление полей в проекции на оси i, j: стрелки в плоскости, ⊙/⊗ поперёк неё."""
-    k = 3 - i - j                           # третья ось, вдоль неё берём середину траектории
-    normal = np.cross(np.eye(3)[i], np.eye(3)[j])   # направление «на нас»
-    xlim, ylim = ax.get_xlim(), ax.get_ylim()
-    both = all(f is not None for f in fields)
-    for n_field, ((name, color), f) in enumerate(zip(FIELD_STYLE, fields)):
-        if f is None:
-            continue
-        shift = 0.5 * n_field if both else 0.0      # B на полшага от E, чтобы значки не накладывались
-        a_s, b_s, u, v, dots = [], [], [], [], {1: [], -1: []}
-        for a in _grid(*xlim, shift=shift - 0.25 * both):
-            for b in _grid(*ylim, shift=shift - 0.25 * both):
-                r = np.zeros(3); r[i], r[j], r[k] = a, b, pts[k].mean()
-                F = f(r)
-                full = np.linalg.norm(F)
-                if full == 0:
-                    continue
-                inplane = np.hypot(F[i], F[j])
-                if inplane > 0.2 * full:
-                    a_s.append(a); b_s.append(b); u.append(F[i] / inplane); v.append(F[j] / inplane)
-                else:
-                    dots[1 if F @ normal > 0 else -1].append((a, b))
-        if a_s:
-            ax.quiver(a_s, b_s, u, v, color=color, alpha=0.6, pivot="middle", width=0.006, label=name)
-        for sign, marker in ((1, r"$\odot$"), (-1, r"$\otimes$")):
-            if dots[sign]:
-                pa, pb = zip(*dots[sign])
-                ax.scatter(pa, pb, marker=marker, s=120, c=color, alpha=0.6, label=name if not a_s else None)
-    ax.set_xlim(xlim); ax.set_ylim(ylim)
-    ax.legend(loc="upper right", fontsize=8)
-
-
-def draw_field_3d(ax, fields, pts):
-    spans = [_span(p) for p in pts]
-    sizes = np.array([hi - lo for lo, hi in spans])
-    for (name, color), f in zip(FIELD_STYLE, fields):
-        if f is None:
-            continue
-        P, V = [], []
-        for a in _grid(*spans[0], 3):
-            for b in _grid(*spans[1], 3):
-                for c in _grid(*spans[2], 3):
-                    F = f(np.array([a, b, c]))
-                    if np.linalg.norm(F) > 0:
-                        P.append((a, b, c)); V.append(0.25 * sizes * F / np.linalg.norm(F))  # длина под размах каждой оси
-        if P:
-            P, V = np.array(P), np.array(V)
-            ax.quiver(*P.T, *V.T, color=color, alpha=0.5, label=name)
-
-
-def plot_results(sol, title, fname, potential=None, q=Q, m=M, E_field=None, B_field=None):
-    """Траектория + характеристики движения. Если переданы поля, на траектории видно их направление."""
-    t = sol.t
-    x, y, z = sol.y[:3]
-    vx, vy, vz = sol.y[3:]
-    speed = np.sqrt(vx**2 + vy**2 + vz**2)
-    kin = 0.5 * m * speed**2
-    fields = (E_field, B_field)
-
-    fig = plt.figure(figsize=(14, 9))
-    fig.suptitle(title, fontsize=14)
-
-    ax1 = fig.add_subplot(2, 3, 1, projection="3d")
-    ax1.plot(x, y, z, lw=0.8)
-    draw_field_3d(ax1, fields, sol.y[:3])
-    ax1.scatter(x[0], y[0], z[0], c="g", label="старт")
-    ax1.scatter(x[-1], y[-1], z[-1], c="r", label="финиш")
-    ax1.set_xlabel("x, м"); ax1.set_ylabel("y, м"); ax1.set_zlabel("z, м")
-    ax1.set_title("Траектория 3D"); ax1.legend(fontsize=8)
-
-    ax2 = fig.add_subplot(2, 3, 2)
-    ax2.plot(x, y, lw=0.8)
-    ax2.set_aspect("equal", "datalim"); ax2.apply_aspect()   # сначала итоговые границы, потом сетка стрелок
-    draw_field_2d(ax2, fields, sol.y[:3], 0, 1)
-    ax2.set_xlabel("x, м"); ax2.set_ylabel("y, м")
-    ax2.set_title("Проекция XY"); ax2.grid()
-
-    ax3 = fig.add_subplot(2, 3, 3)
-    ax3.plot(x, z, lw=0.8)
-    ax3.set_xlim(_span(x)); ax3.set_ylim(_span(z))
-    draw_field_2d(ax3, fields, sol.y[:3], 0, 2)
-    ax3.set_xlabel("x, м"); ax3.set_ylabel("z, м")
-    ax3.set_title("Проекция XZ"); ax3.grid()
-
-    ax4 = fig.add_subplot(2, 3, 4)
-    ax4.plot(t, vx, label="vx"); ax4.plot(t, vy, label="vy")
-    ax4.plot(t, vz, label="vz"); ax4.plot(t, speed, "k--", label="|v|")
-    ax4.set_xlabel("t, с"); ax4.set_ylabel("v, м/с")
-    ax4.set_title("Скорость"); ax4.legend(); ax4.grid()
-
-    ax5 = fig.add_subplot(2, 3, 5)
-    ax5.plot(t, kin / E_CH, label="K")
-    ax5.set_xlabel("t, с"); ax5.set_ylabel("K, эВ")
-    ax5.set_title("Кинетическая энергия"); ax5.grid()
-
-    ax6 = fig.add_subplot(2, 3, 6)
-    if potential is None:
-        # чисто магнитное поле: проверяем постоянство |v|
-        ax6.plot(t, (speed - speed[0]) / speed[0])
-        ax6.set_ylabel("(|v| - |v0|) / |v0|")
-        ax6.set_title("Проверка: сохранение |v|")
-    else:
-        # электрическое поле: сохраняется K + q*phi
-        pts = sol.y[:3].T
-        phi = np.array([potential(p) for p in pts])
-        tot = kin + q * phi
-        ax6.plot(t, (tot - tot[0]) / np.max(np.abs(tot)))
-        ax6.set_ylabel("(W - W0) / max|W|")
-        ax6.set_title("Проверка: сохранение K + q*phi")
-    ax6.set_xlabel("t, с"); ax6.grid()
-
-    fig.tight_layout()
-    fig.savefig(fname, dpi=130)
-    print(f"  график сохранён: {fname}")
-
-
-# ----------------------------- нулевые поля ------------------------------
-def zero(r):
+# если поля нет, возвращает нули
+def no_field(r):
     return np.zeros(3)
 
 
-# ===================== 1. Однородное электрическое поле ===================
-def case1():
-    print("1. Однородное электрическое поле")
-    E0 = np.array([0.0, 1e3, 0.0])            # В/м, константа
-
-    sol = simulate(lambda r: E0, zero,
-                   r0=np.zeros(3), v0=np.array([1e6, 0.0, 0.0]),
-                   t_end=2e-8, max_step=1e-10)
-    a = Q * E0 / M
-    print(f"  ускорение a = {a} м/с^2 (теория: парабола y = a_y x^2 / (2 v0^2))")
-    plot_results(sol, "1. Однородное электрическое поле", "case1_uniform_E.png",
-                 potential=lambda p: -E0 @ p, E_field=lambda r: E0)
-    return sol
-
-
-# ===================== 2. Однородное магнитное поле =======================
-def case2():
-    print("2. Однородное магнитное поле")
-    B0 = np.array([0.0, 0.0, 1e-3])           # Тл, константа
-    v0 = np.array([1e6, 0.0, 5e5])
-
-    omega = abs(Q) * B0[2] / M
-    T = 2 * np.pi / omega
-    R = M * v0[0] / (abs(Q) * B0[2])
-    h = v0[2] * T
-    print(f"  теория: omega={omega:.3e} рад/с, T={T:.3e} с, R={R:.3e} м, шаг={h:.3e} м")
-
-    sol = simulate(zero, lambda r: B0, np.zeros(3), v0,
-                   t_end=4 * T, max_step=T / 200)
-    plot_results(sol, "2. Однородное магнитное поле (винтовая линия)",
-                 "case2_uniform_B.png", B_field=lambda r: B0)
-    return sol
+def draw_fields(ax, fields, scale=1e3, n=6, where=lambda x, y: True):
+    """Направление полей на графике xy (оси в мм): стрелка, если поле лежит в плоскости,
+    значок точки/креста, если направлено вдоль z. fields - список (функция поля, цвет, имя)."""
+    xl, yl = ax.get_xlim(), ax.get_ylim()
+    for k, (f, color, name) in enumerate(fields):
+        off = 0.3*k if len(fields) > 1 else 0.5          # второе поле сдвигаем, чтобы значки не слипались
+        arrows, up, down = [], [], []
+        for x in xl[0] + (xl[1] - xl[0])*(np.arange(n) + off + 0.2)/n:
+            for y in yl[0] + (yl[1] - yl[0])*(np.arange(n) + off + 0.2)/n:
+                if not where(x, y):
+                    continue
+                F = f(np.array([x/scale, y/scale, 0.0]))
+                if np.hypot(F[0], F[1]) > 0.2*np.linalg.norm(F):
+                    arrows.append((x, y, F[0], F[1], np.hypot(F[0], F[1])))
+                else:
+                    (up if F[2] > 0 else down).append((x, y))
+        if arrows:
+            x, y, u, v, h = np.array(arrows).T
+            ax.quiver(x, y, u/h, v/h, color=color, alpha=0.6, pivot='middle', width=0.006, label=name)
+        for pts, mark, lab in ((up, r'$\odot$', name + ' (на нас)'), (down, r'$\otimes$', name + ' (от нас)')):
+            if pts:
+                ax.scatter(*zip(*pts), marker=mark, s=110, c=color, alpha=0.6, label=lab)
+    ax.set_xlim(xl); ax.set_ylim(yl)
+    ax.legend(fontsize=8, loc='upper right')
 
 
-# ===================== 3. Однородное E + B (скрещенные) ===================
-def case3():
-    print("3. Однородное электромагнитное поле (E ⟂ B)")
-    E0 = np.array([0.0, 1e3, 0.0])            # В/м
-    B0 = np.array([0.0, 0.0, 1e-3])           # Тл
-    v_drift = np.cross(E0, B0) / (B0 @ B0)    # E x B / B^2
-    print(f"  теория: дрейфовая скорость = {v_drift} м/с (|E|/|B| = "
-          f"{np.linalg.norm(E0)/np.linalg.norm(B0):.3e})")
+# ## Задание 1. Однородное электрическое поле
+# 
+# Поле $E = 1000$ В/м вдоль оси $y$ задаём константой. Электрон влетает со скоростью
+# $v_0 = 10^6$ м/с вдоль $x$. Заряд электрона отрицательный, сила $q\vec E$ направлена
+# против поля, то есть вниз. Ожидаемая траектория - парабола:
+# 
+# $$x = v_0 t, \qquad y = \frac{qEt^2}{2m}.$$
 
-    T = 2 * np.pi * M / (abs(Q) * B0[2])
-    sol = simulate(lambda r: E0, lambda r: B0, np.zeros(3), np.zeros(3),
-                   t_end=5 * T, max_step=T / 200)
-    vx_mean = (sol.y[0][-1] - sol.y[0][0]) / (sol.t[-1] - sol.t[0])  # целое число периодов
-    print(f"  численно: средняя vx = {vx_mean:.3e} м/с")
-    plot_results(sol, "3. Скрещенные E и B (циклоида)", "case3_crossed_EB.png",
-                 potential=lambda p: -E0 @ p, E_field=lambda r: E0, B_field=lambda r: B0)
-    return sol
+E0 = 1000.0                                    # В/м
 
+# однородное поле - одна и та же константа в любой точке
+def E1(r):
+    return np.array([0.0, E0, 0.0])
 
-# ===================== 4. Неоднородное электрическое поле =================
-def case4():
-    print("4. Неоднородное электрическое поле (кулоновское)")
-    # Неподвижный положительный заряд Q_src в начале координат.
-    # Подобрано так, чтобы круговая скорость на r0 = 1 см равна 1e6 м/с.
-    r0 = 1e-2
-    v_circ = 1e6
-    KQ = v_circ**2 * r0 * M / E_CH            # K_COUL * Q_src, В*м
-    eps = 1e-4                                # сглаживание у нуля
+B1 = no_field
 
-    def E_field(r):
-        d = np.sqrt(r @ r + eps**2)
-        return KQ * r / d**3
+dt = 1e-12
+r, v = simulate_trajectory(E1, B1, np.zeros(3), np.array([1e6, 0.0, 0.0]), dt, 8000)
+t = np.arange(len(r)) * dt
 
-    def phi(r):
-        return KQ / np.sqrt(r @ r + eps**2)
+a   = get_acceleration(E1, B1, r, v)       # ускорение
+E_p = field_along(E1, r)                   # поле вдоль траектории
 
-    # скорость меньше круговой -> эллиптическая (розеточная) орбита
-    sol = simulate(E_field, zero,
-                   r0=np.array([r0, 0.0, 0.0]),
-                   v0=np.array([0.0, 0.7 * v_circ, 2e5]),
-                   t_end=6e-7, max_step=5e-10)
-    plot_results(sol, "4. Неоднородное электрическое поле E ~ r/r^3",
-                 "case4_nonuniform_E.png", potential=phi, E_field=E_field)
-    return sol
+# формула из теории
+y_th = q*E0/(2*m)*t**2
 
+fig, ax = plt.subplots(2, 2, figsize=(11, 8), constrained_layout=True)
 
-# ===================== 5. Неоднородное магнитное поле =====================
-def case5():
-    print("5. Неоднородное магнитное поле (магнитная бутылка)")
-    B0, L = 1e-3, 0.05
+ax[0, 0].plot(r[:, 0]*1e3, y_th*1e3, 'k--', label='формула')
+ax[0, 0].plot(r[:, 0]*1e3, r[:, 1]*1e3, 'tab:blue', label='расчёт')
+ax[0, 0].set_xlabel('x, мм'); ax[0, 0].set_ylabel('y, мм')
+ax[0, 0].set_title('Траектория'); ax[0, 0].grid(alpha=0.3); ax[0, 0].legend()
+draw_fields(ax[0, 0], [(E1, 'tab:red', 'E')])
 
-    def B_field(r):
-        x, y, z = r
-        Bz = B0 * (1 + (z / L) ** 2)
-        # Br = -(r/2) dBz/dz  -> выполняется div B = 0
-        fac = -B0 * z / L**2
-        return np.array([fac * x, fac * y, Bz])
+ax[0, 1].plot(t*1e9, v[:, 0]/1e6, 'tab:green', label='$v_x$')
+ax[0, 1].plot(t*1e9, v[:, 1]/1e6, 'tab:red', label='$v_y$')
+ax[0, 1].plot(t*1e9, np.linalg.norm(v, axis=1)/1e6, 'tab:blue', label='|v|')
+ax[0, 1].set_xlabel('t, нс'); ax[0, 1].set_ylabel('v, $10^6$ м/с')
+ax[0, 1].set_title('Скорость'); ax[0, 1].grid(alpha=0.3); ax[0, 1].legend()
 
-    v0 = np.array([1e6, 0.0, 3e5])
-    z_mirror = L * np.sqrt(np.dot(v0, v0) / v0[0] ** 2 - 1)
-    print(f"  теория: точка отражения |z| ≈ {z_mirror:.3e} м")
+ax[1, 0].plot(t*1e9, E_p[:, 1], 'tab:purple')
+ax[1, 0].set_ylim(0, 1.5*E0)
+ax[1, 0].set_xlabel('t, нс'); ax[1, 0].set_ylabel('$E_y$, В/м')
+ax[1, 0].set_title('Электрическое поле вдоль траектории (однородное)'); ax[1, 0].grid(alpha=0.3)
 
-    T0 = 2 * np.pi * M / (abs(Q) * B0)
-    sol = simulate(zero, B_field, np.zeros(3), v0,
-                   t_end=40 * T0, max_step=T0 / 100)
-    print(f"  численно: max |z| = {np.max(np.abs(sol.y[2])):.3e} м")
-    plot_results(sol, "5. Неоднородное магнитное поле (магнитное зеркало)",
-                 "case5_nonuniform_B.png", B_field=B_field)
-    return sol
+ax[1, 1].plot(t*1e9, a[:, 0]/1e14, 'tab:green', label='$a_x$')
+ax[1, 1].plot(t*1e9, a[:, 1]/1e14, 'tab:red', label='$a_y$')
+ax[1, 1].set_xlabel('t, нс'); ax[1, 1].set_ylabel('a, $10^{14}$ м/с$^2$')
+ax[1, 1].set_title('Ускорение'); ax[1, 1].grid(alpha=0.3); ax[1, 1].legend()
+plt.savefig('case1_uniform_E.png', dpi=130)
+plt.close()
+
+print('Через %.0f нс: x = %.2f мм, y = %.2f мм' % (t[-1]*1e9, r[-1, 0]*1e3, r[-1, 1]*1e3))
+print('v_y: расчёт %.3f, формула %.3f (10^6 м/с)' % (v[-1, 1]/1e6, q*E0/m*t[-1]/1e6))
+print('|v| в конце = %.3f * 10^6 м/с' % (np.linalg.norm(v[-1])/1e6))
+print('Ускорение a_y = %.3f * 10^14 м/с^2 (теория qE/m = %.3f)' % (a[0, 1]/1e14, q*E0/m/1e14))
+print('Максимальное расхождение по y: %.1e мм' % (np.max(np.abs(r[:, 1] - y_th))*1e3))
 
 
-# ----------------------------- запуск ------------------------------------
-if __name__ == "__main__":
-    for case in (case1, case2, case3, case4, case5):
-        case()
-    plt.show()
+# ## 2. Однородное магнитное поле
+# 
+# Поле $B = 1$ мТл вдоль $z$, скорость $v_0 = 10^6$ м/с под углом $\alpha = 60°$ к полю
+# (как в задаче 2.23 методички). Скорость раскладываем на вращательную часть
+# $v_в = v_0\sin\alpha$ и продольную $v_п = v_0\cos\alpha$.
+# Ожидаемая траектория - винтовая линия с радиусом, периодом и шагом:
+# 
+# $$R = \frac{m v_0 \sin\alpha}{|q|B}, \qquad T = \frac{2\pi m}{|q|B}, \qquad h = v_0\cos\alpha \cdot T.$$
+# 
+# Для электрона ось винта проходит через точку $(0, R)$, поэтому точное решение:
+# $x = R\sin\omega t$, $y = R(1 - \cos\omega t)$, $z = v_п t$, где $\omega = |q|B/m$.
+
+B0 = 1e-3                                      # Тл
+alpha = np.deg2rad(60)                         # угол между v0 и полем
+v0 = 1e6
+
+def B2(r):
+    return np.array([0.0, 0.0, B0])            # поле вдоль z, везде одинаковое
+
+E2 = no_field
+
+# теория
+v_rot = v0*np.sin(alpha)                       # скорость поперёк поля
+v_par = v0*np.cos(alpha)                       # скорость вдоль поля
+w = abs(q)*B0/m
+T = 2*np.pi/w
+R = v_rot/w
+h = v_par*T
+print('Теория: R = %.2f мм, T = %.2f нс, шаг h = %.2f мм' % (R*1e3, T*1e9, h*1e3))
+
+# расчёт на 3 оборота
+dt = T/2000
+r, v = simulate_trajectory(E2, B2, np.zeros(3), np.array([v_rot, 0, v_par]), dt, 6000)
+t = np.arange(len(r)) * dt
+
+a   = get_acceleration(E2, B2, r, v)
+B_p = field_along(B2, r)
+
+R_num = (r[:, 1].max() - r[:, 1].min())/2                  # радиус - половина размаха по y
+cross = np.where(r[:-1, 0]*r[1:, 0] < 0)[0]                 # моменты, когда x проходит через 0
+T_num = 2*np.mean(np.diff(t[cross]))                        # между такими моментами полпериода
+print('Расчёт: R = %.2f мм, T = %.2f нс, шаг h = %.2f мм' % (R_num*1e3, T_num*1e9, r[-1, 2]/3*1e3))
+
+# формула для проекции на xy (электрон: центр окружности в точке (0, R))
+x_th = R*np.sin(w*t)
+y_th = R*(1 - np.cos(w*t))
+
+fig = plt.figure(figsize=(11, 8), constrained_layout=True)
+
+ax1 = fig.add_subplot(2, 2, 1, projection='3d')
+ax1.plot(r[:, 0]*1e3, r[:, 1]*1e3, r[:, 2]*1e3, 'tab:blue', lw=1)
+ax1.set_xlabel('x, мм'); ax1.set_ylabel('y, мм'); ax1.set_zlabel('z, мм')
+ax1.set_title('Траектория (винтовая линия)')
+zs = np.linspace(r[:, 2].min(), r[:, 2].max(), 4)*1e3   # стрелки B вдоль оси винта
+ax1.quiver(np.zeros(4), np.full(4, R*1e3), zs, 0, 0, 3, color='tab:blue', alpha=0.6, label='B')
+
+ax2 = fig.add_subplot(2, 2, 2)
+ax2.plot(x_th*1e3, y_th*1e3, 'k--', label='формула')
+ax2.plot(r[:, 0]*1e3, r[:, 1]*1e3, 'tab:blue', label='расчёт')
+ax2.set_xlabel('x, мм'); ax2.set_ylabel('y, мм')
+ax2.set_title('Вид сверху (плоскость xy)')
+ax2.set_aspect('equal'); ax2.grid(alpha=0.3); ax2.legend()
+draw_fields(ax2, [(B2, 'tab:blue', 'B')])
+
+ax3 = fig.add_subplot(2, 2, 3)
+ax3.plot(t*1e9, B_p[:, 2]*1e3, 'tab:purple')
+ax3.set_ylim(0, 1.5*B0*1e3)
+ax3.set_xlabel('t, нс'); ax3.set_ylabel('$B_z$, мТл')
+ax3.set_title('Магнитное поле вдоль траектории (однородное)'); ax3.grid(alpha=0.3)
+
+ax4 = fig.add_subplot(2, 2, 4)
+ax4.plot(t*1e9, a[:, 0]/1e14, 'tab:green', label='$a_x$')
+ax4.plot(t*1e9, a[:, 1]/1e14, 'tab:red', label='$a_y$')
+ax4.plot(t*1e9, a[:, 2]/1e14, 'tab:orange', label='$a_z$')
+ax4.plot(t*1e9, np.linalg.norm(a, axis=1)/1e14, 'k--', label='|a|')
+ax4.set_xlabel('t, нс'); ax4.set_ylabel('a, $10^{14}$ м/с$^2$')
+ax4.set_title('Ускорение'); ax4.grid(alpha=0.3); ax4.legend(fontsize=8)
+plt.savefig('case2_uniform_B.png', dpi=130)
+plt.close()
+
+print('|v| в начале и в конце: %.4f и %.4f (10^6 м/с)' % (np.linalg.norm(v[0])/1e6, np.linalg.norm(v[-1])/1e6))
+print('|a| = %.3f * 10^14 м/с^2 (теория w*v_rot = %.3f)' % (np.linalg.norm(a[0])/1e14, w*v_rot/1e14))
+
+
+# ## 3. Однородное электромагнитное поле (скрещенные E и B)
+# 
+# Теперь включим оба однородных поля сразу: $E = 1000$ В/м вдоль $y$, $B = 1$ мТл вдоль $z$.
+# Электрон стартует из состояния покоя. По задаче 2.26 методички траектория - обыкновенная
+# циклоида, а центр дрейфует вдоль $x$ со скоростью
+# 
+# $$v_{др} = \frac{E}{B},$$
+# 
+# которая не зависит от начальной скорости. Точное решение для электрона, стартующего из покоя:
+# 
+# $$v_x = \frac{E}{B}(1 - \cos\omega t), \quad v_y = -\frac{E}{B}\sin\omega t,$$
+# 
+# $$x = \frac{E}{B}\left(t - \frac{\sin\omega t}{\omega}\right), \quad
+# y = -\frac{E}{B\omega}(1 - \cos\omega t), \qquad \omega = \frac{|q|B}{m}.$$
+
+E0, B0 = 1000.0, 1e-3                          # В/м и Тл
+
+def E3(r):
+    return np.array([0.0, E0, 0.0])
+
+def B3(r):
+    return np.array([0.0, 0.0, B0])
+
+w = abs(q)*B0/m
+T = 2*np.pi/w
+v_dr = E0/B0                                   # дрейфовая скорость из теории
+print('Теория: v_др = E/B = %.3f * 10^6 м/с, период T = %.2f нс' % (v_dr/1e6, T*1e9))
+
+# электрон стартует из покоя, считаем 2,5 оборота
+dt = T/2000
+r, v = simulate_trajectory(E3, B3, np.zeros(3), np.zeros(3), dt, 5000)
+t = np.arange(len(r)) * dt
+
+a   = get_acceleration(E3, B3, r, v)
+E_p = field_along(E3, r)
+B_p = field_along(B3, r)
+
+# формула циклоиды
+x_th = v_dr*(t - np.sin(w*t)/w)
+y_th = -v_dr*(1 - np.cos(w*t))/w
+
+fig, ax = plt.subplots(2, 2, figsize=(11, 8), constrained_layout=True)
+
+ax[0, 0].plot(x_th*1e3, y_th*1e3, 'k--', label='формула')
+ax[0, 0].plot(r[:, 0]*1e3, r[:, 1]*1e3, 'tab:blue', label='расчёт')
+ax[0, 0].set_xlabel('x, мм'); ax[0, 0].set_ylabel('y, мм')
+ax[0, 0].set_title('Траектория (циклоида)')
+ax[0, 0].grid(alpha=0.3); ax[0, 0].legend(loc='lower right')
+draw_fields(ax[0, 0], [(E3, 'tab:red', 'E'), (B3, 'tab:blue', 'B')])
+
+ax[0, 1].plot(t*1e9, v[:, 0]/1e6, 'tab:green', label='$v_x$')
+ax[0, 1].plot(t*1e9, v[:, 1]/1e6, 'tab:red', label='$v_y$')
+ax[0, 1].axhline(v_dr/1e6, color='k', ls='--', label='E/B')
+ax[0, 1].set_xlabel('t, нс'); ax[0, 1].set_ylabel('v, $10^6$ м/с')
+ax[0, 1].set_title('Скорость'); ax[0, 1].grid(alpha=0.3); ax[0, 1].legend()
+
+# два поля с разными единицами - рисуем на двух осях
+ax[1, 0].plot(t*1e9, E_p[:, 1], 'tab:purple', label='$E_y$, В/м')
+ax[1, 0].set_ylim(0, 1.5*E0)
+ax[1, 0].set_xlabel('t, нс'); ax[1, 0].set_ylabel('$E_y$, В/м', color='tab:purple')
+ax2 = ax[1, 0].twinx()
+ax2.plot(t*1e9, B_p[:, 2]*1e3, 'tab:orange', ls='--', label='$B_z$, мТл')
+ax2.set_ylim(0, 3*B0*1e3); ax2.set_ylabel('$B_z$, мТл', color='tab:orange')
+ax[1, 0].set_title('Поля вдоль траектории (оба однородные)'); ax[1, 0].grid(alpha=0.3)
+
+ax[1, 1].plot(t*1e9, a[:, 0]/1e14, 'tab:green', label='$a_x$')
+ax[1, 1].plot(t*1e9, a[:, 1]/1e14, 'tab:red', label='$a_y$')
+ax[1, 1].plot(t*1e9, np.linalg.norm(a, axis=1)/1e14, 'k--', label='|a|')
+ax[1, 1].set_xlabel('t, нс'); ax[1, 1].set_ylabel('a, $10^{14}$ м/с$^2$')
+ax[1, 1].set_title('Ускорение'); ax[1, 1].grid(alpha=0.3); ax[1, 1].legend()
+plt.savefig('case3_crossed_EB.png', dpi=130)
+plt.close()
+
+last = t > t[-1] - T                           # последний полный период
+print('Расчёт: средняя v_x за период = %.4f * 10^6 м/с' % (np.mean(v[last, 0])/1e6))
+print('Глубина циклоиды по y: %.2f мм (теория 2E/(B*w) = %.2f мм)' % (-r[:, 1].min()*1e3, 2*v_dr/w*1e3))
+print('Ускорение в начале: %.3f * 10^14 м/с^2 (теория eE/m = %.3f)' % (np.linalg.norm(a[0])/1e14, e*E0/m/1e14))
+print('Максимальное расхождение с формулой: %.1e мм' % (np.max(np.abs(r[:, 1] - y_th))*1e3))
+
+
+# ## 4. Неоднородное электрическое поле: цилиндрический конденсатор
+# 
+# Берём электроды магнетрона из задачи 2.27 методички (без магнитного поля):
+# катод радиусом $a = 0{,}5$ мм и анод радиусом $b = 5$ мм, напряжение $U = 100$ В.
+# Потенциал и напряжённость зависят от радиуса:
+# 
+# $$\varphi(r) = U\,\frac{\ln(r/a)}{\ln(b/a)}, \qquad
+# \vec E(r) = -\frac{U}{r\ln(b/a)}\,\vec e_r.$$
+# 
+# Поле задано функцией координат: у катода оно в 10 раз сильнее, чем у анода.
+# Электрон вылетает с поверхности катода с чисто тангенциальной скоростью;
+# сила $q\vec E$ тянет его к аноду. Запустим два случая: медленный
+# ($1{,}5\cdot10^6$ м/с) и быстрый ($6\cdot10^6$ м/с) - у быстрого больше момент
+# импульса, поэтому он сильнее обходит катод перед тем, как уйти к аноду.
+# Поле - центральное, поэтому должна сохраняться энергия $\frac{mv^2}{2} - e\varphi(r)$.
+
+a_cat, b_an, U = 0.5e-3, 5e-3, 100.0           # радиус катода, радиус анода, напряжение
+k = U/np.log(b_an/a_cat)
+
+def E4(r):
+    """Поле цилиндрического конденсатора: E = -k/r, направлено вдоль радиуса. Зависит от координат."""
+    rho2 = r[0]**2 + r[1]**2
+    return -k/rho2*np.array([r[0], r[1], 0.0])
+
+def phi(r):
+    """Потенциал поля (нужен только для проверки энергии)."""
+    return U*np.log(np.hypot(r[0], r[1])/a_cat)/np.log(b_an/a_cat)
+
+B4 = no_field
+
+fig, ax = plt.subplots(2, 2, figsize=(11, 8), constrained_layout=True)
+
+for v0, color in [(1.5e6, 'tab:blue'), (6e6, 'tab:red')]:
+    dt = 2e-13
+    r, v = simulate_trajectory(E4, B4, np.array([a_cat, 0, 0]), np.array([0, v0, 0]), dt, 25000)
+
+    # обрезаем расчёт в момент, когда электрон долетел до анода
+    dist = np.hypot(r[:, 0], r[:, 1])
+    hit = np.where(dist >= b_an)[0]
+    if len(hit) > 0:
+        r = r[:hit[0] + 1]
+        v = v[:hit[0] + 1]
+    t = np.arange(len(r)) * dt
+
+    a = get_acceleration(E4, B4, r, v)
+    speed = np.linalg.norm(v, axis=1)
+    W = 0.5*m*speed**2 - e*np.array([phi(p) for p in r])    # полная энергия (должна не меняться)
+    angle = np.degrees(np.arctan2(r[-1, 1], r[-1, 0]))       # на какой угол успел повернуть
+    v_th = np.sqrt(v0**2 + 2*e*U/m)                          # скорость у анода из закона сохранения энергии
+    print('v0 = %.1f*10^6 м/с: время полёта %.2f нс, скорость у анода %.2f (теория %.2f) *10^6 м/с, '
+          'угол поворота %.0f град'
+          % (v0/1e6, t[-1]*1e9, speed[-1]/1e6, v_th/1e6, angle))
+    print('    ускорение: у катода %.1f, у анода %.1f (10^15 м/с^2), энергия менялась на %.1e %%'
+          % (np.linalg.norm(a[0])/1e15, np.linalg.norm(a[-1])/1e15, 100*(W.max() - W.min())/abs(W[0])))
+
+    label = '$v_0$ = %.1f$\\cdot10^6$ м/с' % (v0/1e6)
+    ax[0, 0].plot(r[:, 0]*1e3, r[:, 1]*1e3, color, label=label)
+    ax[1, 0].plot(t*1e9, np.linalg.norm(a, axis=1)/1e15, color, label=label)
+    ax[1, 1].plot(t*1e9, speed/1e6, color, label=label)
+
+ax[0, 0].add_patch(plt.Circle((0, 0), a_cat*1e3, fill=False, color='k', lw=1.5))
+ax[0, 0].add_patch(plt.Circle((0, 0), b_an*1e3, fill=False, color='k', lw=1.5, ls='--'))
+ax[0, 0].set_xlabel('x, мм'); ax[0, 0].set_ylabel('y, мм')
+ax[0, 0].set_title('Траектории (малая окружность - катод, пунктир - анод)')
+ax[0, 0].set_aspect('equal'); ax[0, 0].grid(alpha=0.3); ax[0, 0].legend()
+draw_fields(ax[0, 0], [(E4, 'tab:red', 'E')], where=lambda x, y: a_cat*1e3 < np.hypot(x, y) < b_an*1e3)
+
+# поле как функция расстояния от оси
+rs = np.linspace(a_cat, b_an, 300)
+ax[0, 1].plot(rs*1e3, [np.linalg.norm(E4([x, 0, 0]))/1e3 for x in rs], 'tab:purple')
+ax[0, 1].set_xlabel('r, мм'); ax[0, 1].set_ylabel('|E|, кВ/м')
+ax[0, 1].set_title('Электрическое поле (зависит от r)'); ax[0, 1].grid(alpha=0.3)
+
+ax[1, 0].set_xlabel('t, нс'); ax[1, 0].set_ylabel('|a|, $10^{15}$ м/с$^2$')
+ax[1, 0].set_title('Ускорение'); ax[1, 0].grid(alpha=0.3); ax[1, 0].legend()
+
+ax[1, 1].set_xlabel('t, нс'); ax[1, 1].set_ylabel('|v|, $10^6$ м/с')
+ax[1, 1].set_title('Скорость'); ax[1, 1].grid(alpha=0.3); ax[1, 1].legend()
+plt.savefig('case4_nonuniform_E.png', dpi=130)
+plt.close()
+
+
+# ## 5. Неоднородное магнитное поле: два проводника с током
+# 
+# Ситуация задачи 2.24 методички: два параллельных проводника радиусом $R = 0{,}5$ мм
+# с противоположными токами $I = 10$ А, расстояние между осями $a = 10$ мм.
+# Движение рассматриваем в плоскости, содержащей оба проводника; в этой плоскости
+# поле перпендикулярно ей и складывается из полей двух проводников:
+# 
+# $$B(x) = \frac{\mu_0 I}{2\pi}\left(\frac{1}{x} + \frac{1}{a - x}\right).$$
+# 
+# Поле задано функцией: у поверхности оно $4{,}1$ мТл, на середине пути $0{,}42$ мТл.
+# Электрон вылетает с поверхности первого проводника вдоль $x$.
+# Граничную скорость найдём из того, что магнитное поле меняет направление импульса,
+# но не модуль: электрон развернётся, когда поперечный прирост импульса
+# $e\int B\,dx$ сравняется с $mv_0$. Отсюда
+# 
+# $$v_{min} = \frac{e\mu_0 I}{\pi m}\ln\frac{a-R}{R}.$$
+# 
+# Рассмотрим три скорости: меньше $v_{min}$, равная ей и больше.
+
+I, R, a_w = 10.0, 0.5e-3, 10e-3                # ток, радиус провода, расстояние между осями
+
+def B5(r):
+    """Поле двух проводников в плоскости между ними (0 < x < a). Зависит от x."""
+    x = r[0]
+    return np.array([0.0, 0.0, mu0*I/(2*np.pi)*(1/x + 1/(a_w - x))])
+
+E5 = no_field
+
+v_min = e*mu0*I/(np.pi*m)*np.log((a_w - R)/R)  # граничная скорость из теории
+print('B у поверхности провода: %.2f мТл, посередине: %.2f мТл' % (B5([R, 0, 0])[2]*1e3, B5([a_w/2, 0, 0])[2]*1e3))
+print('Граничная скорость v_min = %.3f * 10^6 м/с\n' % (v_min/1e6))
+
+fig, ax = plt.subplots(2, 2, figsize=(11, 8), constrained_layout=True)
+
+cases = [(1.4e6, 'tab:blue',  '1,4$\\cdot10^6$ м/с (меньше $v_{min}$)'),
+         (v_min,  'tab:green', '$v_{min}$ = 2,07$\\cdot10^6$ м/с'),
+         (3.5e6,  'tab:red',   '3,5$\\cdot10^6$ м/с (больше $v_{min}$)')]
+
+for v0, color, label in cases:
+    dt = 5e-13
+    r, v = simulate_trajectory(E5, B5, np.array([R, 0, 0]), np.array([v0, 0, 0]), dt, 60000)
+
+    # обрезаем расчёт, если электрон долетел до второго провода или вернулся к первому
+    stop_idx = np.where((r[:, 0] >= a_w - R) | (r[:, 0] <= R - 1e-7))[0]
+    if len(stop_idx) > 0:
+        r = r[:stop_idx[0] + 1]
+        v = v[:stop_idx[0] + 1]
+    t = np.arange(len(r)) * dt
+
+    a = get_acceleration(E5, B5, r, v)
+    speed = np.linalg.norm(v, axis=1)
+
+    ax[0, 0].plot(r[:, 0]*1e3, r[:, 1]*1e3, color, label=label)
+    ax[1, 0].plot(t*1e9, np.linalg.norm(a, axis=1)/1e15, color, label=label)
+    ax[1, 1].plot(t*1e9, speed/1e6, color, label=label)
+
+    if r[:, 0].max() >= a_w - R - 1e-5:
+        itog = 'дошёл до поверхности второго провода'
+    else:
+        itog = 'развернулся и вернулся к первому проводу'
+    print('v0 = %.2f*10^6 м/с: макс. x = %.2f мм, время %.1f нс, макс. ускорение %.2f*10^15 м/с^2, |v| менялась на %.1e %% -> %s'
+          % (v0/1e6, r[:, 0].max()*1e3, t[-1]*1e9, np.linalg.norm(a, axis=1).max()/1e15,
+             100*(speed.max() - speed.min())/speed[0], itog))
+
+ax[0, 0].axvspan(-R*1e3, R*1e3, color='0.8'); ax[0, 0].axvspan((a_w - R)*1e3, (a_w + R)*1e3, color='0.8')
+ax[0, 0].set_xlim(-1, 11); ax[0, 0].set_xlabel('x, мм'); ax[0, 0].set_ylabel('y, мм')
+ax[0, 0].set_title('Траектории (серое - провода)')
+ax[0, 0].grid(alpha=0.3); ax[0, 0].legend(fontsize=8)
+draw_fields(ax[0, 0], [(B5, 'tab:blue', 'B')], where=lambda x, y: R*1e3 < x < (a_w - R)*1e3)
+
+# поле как функция x
+xs = np.linspace(R, a_w - R, 300)
+ax[0, 1].plot(xs*1e3, [B5([x, 0, 0])[2]*1e3 for x in xs], 'tab:purple')
+ax[0, 1].set_xlabel('x, мм'); ax[0, 1].set_ylabel('B, мТл')
+ax[0, 1].set_title('Магнитное поле (зависит от x)'); ax[0, 1].grid(alpha=0.3)
+
+ax[1, 0].set_xlabel('t, нс'); ax[1, 0].set_ylabel('|a|, $10^{15}$ м/с$^2$')
+ax[1, 0].set_title('Ускорение'); ax[1, 0].grid(alpha=0.3); ax[1, 0].legend(fontsize=8)
+
+ax[1, 1].set_xlabel('t, нс'); ax[1, 1].set_ylabel('|v|, $10^6$ м/с')
+ax[1, 1].set_title('Скорость (магнитное поле её не меняет)'); ax[1, 1].grid(alpha=0.3); ax[1, 1].legend(fontsize=8)
+plt.savefig('case5_nonuniform_B.png', dpi=130)
+plt.close()
